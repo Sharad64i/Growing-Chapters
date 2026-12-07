@@ -1,0 +1,294 @@
+/**
+ * Hand-maintained database types for the Day 1 schema.
+ *
+ * Once the Supabase project is linked, replace this file with generated types:
+ *   npx supabase gen types typescript --linked > src/types/database.ts
+ *
+ * Keep the SQL migrations as the source of truth until then.
+ */
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export type AcademicYearStatus =
+  | "planned"
+  | "active"
+  | "completed"
+  | "archived";
+export type StudentStatus =
+  | "active"
+  | "graduated"
+  | "transferred"
+  | "withdrawn"
+  | "suspended";
+export type TeacherStatus = "active" | "on_leave" | "inactive";
+export type GuardianRelationship =
+  | "mother"
+  | "father"
+  | "guardian"
+  | "grandparent"
+  | "sibling"
+  | "other";
+export type Gender =
+  | "male"
+  | "female"
+  | "non_binary"
+  | "other"
+  | "prefer_not_to_say";
+
+type Table<Row, Insert, Update> = {
+  Row: Row;
+  Insert: Insert;
+  Update: Update;
+  Relationships: [];
+};
+
+type Timestamped = {
+  id: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type InsertOf<Row extends Timestamped> = Omit<
+  Row,
+  "id" | "created_at" | "updated_at"
+> & {
+  id?: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type SchoolRow = Timestamped & {
+  name: string;
+  slug: string;
+  short_name: string | null;
+  email: string | null;
+  phone: string | null;
+  website: string | null;
+  address_line1: string | null;
+  address_line2: string | null;
+  city: string | null;
+  state: string | null;
+  postal_code: string | null;
+  country: string;
+  timezone: string;
+  locale: string;
+  logo_url: string | null;
+};
+
+export type UserRow = {
+  id: string;
+  email: string;
+  phone: string | null;
+  is_active: boolean;
+  last_seen_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type UserProfileRow = {
+  user_id: string;
+  first_name: string;
+  last_name: string;
+  display_name: string | null;
+  date_of_birth: string | null;
+  gender: Gender | null;
+  avatar_url: string | null;
+  bio: string | null;
+  locale: string | null;
+  timezone: string | null;
+  metadata: Json;
+  created_at: string;
+  updated_at: string;
+};
+
+export type RoleRow = Timestamped & {
+  key: string;
+  name: string;
+  description: string | null;
+  is_system: boolean;
+};
+
+export type UserRoleRow = Timestamped & {
+  user_id: string;
+  role_id: string;
+  school_id: string | null;
+};
+
+export type AcademicYearRow = Timestamped & {
+  school_id: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+  status: AcademicYearStatus;
+  is_current: boolean;
+};
+
+export type CampusRow = Timestamped & {
+  school_id: string;
+  name: string;
+  code: string;
+  address_line1: string | null;
+  city: string | null;
+  state: string | null;
+  postal_code: string | null;
+  phone: string | null;
+  email: string | null;
+  is_primary: boolean;
+};
+
+export type ClassRow = Timestamped & {
+  school_id: string;
+  campus_id: string | null;
+  name: string;
+  level: number;
+  code: string | null;
+  description: string | null;
+};
+
+export type SectionRow = Timestamped & {
+  school_id: string;
+  class_id: string;
+  academic_year_id: string;
+  name: string;
+  capacity: number | null;
+  room: string | null;
+};
+
+export type SubjectRow = Timestamped & {
+  school_id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  is_elective: boolean;
+};
+
+export type StudentRow = Timestamped & {
+  school_id: string;
+  user_id: string | null;
+  admission_number: string;
+  admission_date: string;
+  date_of_birth: string;
+  gender: Gender;
+  class_id: string | null;
+  section_id: string | null;
+  status: StudentStatus;
+  blood_group: string | null;
+  address: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+  deleted_at: string | null;
+};
+
+export type TeacherRow = Timestamped & {
+  school_id: string;
+  user_id: string | null;
+  employee_number: string;
+  joined_on: string;
+  qualification: string | null;
+  specialization: string | null;
+  status: TeacherStatus;
+};
+
+export type GuardianRow = Timestamped & {
+  school_id: string;
+  user_id: string | null;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  occupation: string | null;
+  address: string | null;
+};
+
+export type StudentGuardianRow = Timestamped & {
+  school_id: string;
+  student_id: string;
+  guardian_id: string;
+  relationship: GuardianRelationship;
+  is_primary: boolean;
+  is_emergency_contact: boolean;
+};
+
+export type Database = {
+  public: {
+    Tables: {
+      schools: Table<SchoolRow, InsertOf<SchoolRow>, Partial<SchoolRow>>;
+      users: Table<
+        UserRow,
+        Omit<UserRow, "created_at" | "updated_at"> & {
+          created_at?: string;
+          updated_at?: string;
+        },
+        Partial<UserRow>
+      >;
+      user_profiles: Table<
+        UserProfileRow,
+        Omit<UserProfileRow, "created_at" | "updated_at"> & {
+          created_at?: string;
+          updated_at?: string;
+        },
+        Partial<UserProfileRow>
+      >;
+      roles: Table<RoleRow, InsertOf<RoleRow>, Partial<RoleRow>>;
+      user_roles: Table<UserRoleRow, InsertOf<UserRoleRow>, Partial<UserRoleRow>>;
+      academic_years: Table<
+        AcademicYearRow,
+        InsertOf<AcademicYearRow>,
+        Partial<AcademicYearRow>
+      >;
+      campuses: Table<CampusRow, InsertOf<CampusRow>, Partial<CampusRow>>;
+      classes: Table<ClassRow, InsertOf<ClassRow>, Partial<ClassRow>>;
+      sections: Table<SectionRow, InsertOf<SectionRow>, Partial<SectionRow>>;
+      subjects: Table<SubjectRow, InsertOf<SubjectRow>, Partial<SubjectRow>>;
+      students: Table<StudentRow, InsertOf<StudentRow>, Partial<StudentRow>>;
+      teachers: Table<TeacherRow, InsertOf<TeacherRow>, Partial<TeacherRow>>;
+      guardians: Table<GuardianRow, InsertOf<GuardianRow>, Partial<GuardianRow>>;
+      student_guardians: Table<
+        StudentGuardianRow,
+        InsertOf<StudentGuardianRow>,
+        Partial<StudentGuardianRow>
+      >;
+    };
+    Views: Record<string, never>;
+    Functions: {
+      current_user_school_ids: {
+        Args: Record<string, never>;
+        Returns: string[];
+      };
+      current_user_is_platform_admin: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      is_school_member: {
+        Args: { target_school_id: string };
+        Returns: boolean;
+      };
+      has_school_role: {
+        Args: { target_school_id: string; role_keys: string[] };
+        Returns: boolean;
+      };
+      is_guardian_of_student: {
+        Args: { target_student_id: string };
+        Returns: boolean;
+      };
+      can_view_user: {
+        Args: { target_user_id: string };
+        Returns: boolean;
+      };
+    };
+    Enums: {
+      academic_year_status: AcademicYearStatus;
+      student_status: StudentStatus;
+      teacher_status: TeacherStatus;
+      guardian_relationship: GuardianRelationship;
+      gender: Gender;
+    };
+    CompositeTypes: Record<string, never>;
+  };
+};
