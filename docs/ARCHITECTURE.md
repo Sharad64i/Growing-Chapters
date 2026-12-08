@@ -1,346 +1,178 @@
 # Architecture
 
-Next Chapter is a **modular monolith**. One deployable Next.js application owns the experience for every role, while domain code is separated by feature folders and a shared contract. The goal is to keep the Day 1 surface small enough to reason about, but shaped so that attendance, assessment, wellbeing, and career guidance can grow without turning into a tangle.
+Next Chapter is a **modular monolith**: one Next.js application for all roles, with domain code separated by feature folders and shared contracts. The system is server-first, tenant-safe, and role-aware.
 
 ---
 
 ## 1. Design principles
 
 1. **Server-first, client where it earns its place.**
-   Data access, authorization, and mutations run on the server. Client components are reserved for interaction: menus, sheets, forms, and the role switcher.
+   Data access, authorization, and privileged mutations run on the server. Client components are used for interaction (forms, dialogs, menus, tables).
 
 2. **Tenant isolation is structural.**
-   Every school-owned table carries `school_id`. Composite foreign keys keep related rows inside the same tenant. The client never supplies a trusted `school_id`; it is resolved from the authenticated user's membership and enforced again by RLS.
+   School-owned records carry `school_id`. The client never supplies trusted tenant scope. School context is resolved from authenticated membership (`getSchoolClient()` / `requireSchoolMembership()`) and enforced again by Supabase RLS.
 
 3. **Role is part of the URL.**
-   A workspace is always explicit: `/dashboard/teacher/students` is the teacher's students module, not a global students page with hidden state. URLs are shareable and the active role is unambiguous during server rendering.
+   Workspaces are explicit: `/dashboard/<role>/<module>`. `src/proxy.ts` rejects unknown role/module pairs early; server guards enforce role access again.
 
-4. **Honest preview mode.**
-   Sample data is labelled as sample data. Preview mode is a design and demo aid, not a fake production implementation. It is controlled by one environment flag and must be disabled in deployed environments.
+4. **Real data where implemented, safe empty states elsewhere.**
+   Implemented modules use real Supabase-backed data and server actions. Modules not yet built show empty/placeholder states, not fake records presented as live data.
 
-5. **Domain boundaries before features.**
-   Each domain owns a manifest and a feature folder. A manifest describes scope; it is not evidence that the domain is built.
-
-6. **Database changes are migrations.**
-   Schema, indexes, triggers, and RLS policies are versioned SQL. Applied migrations are never edited; corrections are new migrations.
+5. **No second auth system.**
+   Supabase Auth is the identity provider. The app layers session resolution, role mapping, school membership, account linking, and guards on top.
 
 ---
 
-## 2. Runtime layers
+## 2. Stack
 
-```text
-Browser
-  │
-  ├─ React Server Components (pages, layouts, server-rendered data)
-  ├─ Client Components (shell interactions, forms, menus)
-  │
-  ▼
-Next.js server
-  │
-  ├─ src/proxy.ts              Session refresh + authentication gate
-  ├─ Server Actions            Validated mutations
-  ├─ Route Handlers            Auth callback, future webhooks
-  │
-  ▼
-Supabase
-  ├─ PostgreSQL + RLS          Tenant and role enforcement
-  ├─ Auth                      Sessions, email confirmation, OAuth
-  └─ Storage                   Private buckets + object policies
-```
-
-### Next.js 16 specifics
-
-This project uses the App Router with **Cache Components** and **Partial Prefetching** enabled in `next.config.ts`.
-
-- `src/proxy.ts` is the Next.js 16 replacement for `middleware.ts`. It refreshes the Supabase session and redirects unauthenticated users when preview mode is off.
-- `cookies()`, `headers()`, `params`, and `searchParams` are asynchronous.
-- Routes that read the session or URL state are request-bound. Where blocking is the honest behaviour, the route exports `instant = false`:
-  - `src/app/(app)/layout.tsx` — the shell derives the active role from the URL and will eventually read the real session.
-  - `src/app/(auth)/sign-in/page.tsx` — reads the session cookie and the `next` search param.
-  - `src/app/(app)/dashboard/[role]/[module]/page.tsx` — resolves role and module from the URL.
-- Valid role/module pairs are enumerated with `generateStaticParams` so their placeholder shells can be prerendered.
-- Unknown role/module pairs are rejected in `src/proxy.ts` **before** the streaming shell starts. Cache Components otherwise streams a soft 404 with a `200` status; the proxy rewrites to the not-found UI with a real `404`.
-
-This is a deliberate trade-off: correctness and a clear auth boundary first, then finer-grained caching once real data access exists.
+| Layer | Choice | Notes |
+| --- | --- | --- |
+| Framework | Next.js 16.5.0 (App Router) | Server Components by default; route handlers for auth callbacks. |
+| Language | TypeScript (strict) | Shared domain + DB types. |
+| Styling | Tailwind CSS v4 + shadcn/ui | Tokenized UI primitives. |
+| Validation | Zod | Env and form/action input validation. |
+| Data/Auth | Supabase (Postgres, Auth, Storage, RLS) | Browser/server/admin clients; migrations in `supabase/`. |
+| Testing | Vitest + Testing Library + Playwright | Unit/component tests and e2e specs. |
 
 ---
 
-## 3. Directory map
+## 3. Route map
+
+### Public/auth
+- `/` landing
+- `/sign-in` sign-in
+- `/auth/callback` Supabase auth callback / code exchange
+- `/auth/sign-out` sign-out route
+- `/access-pending` authenticated but missing/disabled role access
+
+### App (protected)
+- `/dashboard` role redirect
+- `/dashboard/<role>` role dashboard
+- `/dashboard/<role>/<module>` role module pages
+
+Implemented role portals (real data where available):
+- **Administrator**: overview, school setup, academics, students, teachers, parents, users/account lifecycle.
+- **Teacher**: overview, assigned-class student visibility (assignment-scoped).
+- **Student**: overview/profile/academic summary for linked student record.
+- **Parent**: overview and linked-child progress views (verified guardian links only).
+
+`src/proxy.ts` refreshes Supabase sessions and performs coarse auth/route gating. It does **not** replace server-side authorization.
+
+---
+
+## 4. Source layout (high level)
 
 ```text
 src/
-  app/
-    layout.tsx                 Root document, fonts, metadata, tooltip provider
-    page.tsx                   Redirect to the administrator dashboard
-    error.tsx                  Global error boundary
-    not-found.tsx              Global 404
-    (app)/
-      layout.tsx               Application shell boundary
-      loading.tsx              Shell-level loading state
-      dashboard/
-        page.tsx               Redirect to the administrator dashboard
-        administrator/page.tsx Administrator dashboard
-        teacher/page.tsx       Teacher dashboard
-        student/page.tsx       Student dashboard
-        parent/page.tsx        Parent dashboard
-        [role]/[module]/       Role-scoped module foundation page
-    (auth)/
-      layout.tsx               Auth surface layout
-      sign-in/page.tsx         Sign-in screen
-    auth/callback/route.ts     Supabase code exchange
-  components/
-    layout/                    AppShell, SidebarContent, Topbar
-    shared/                    Reusable, domain-agnostic UI
-    ui/                        shadcn/ui primitives
-  config/
-    navigation.ts              Role configs, navigation, href helpers
-    modules.ts                 Module registry
-  features/
-    authentication/            Schema, form, server action, manifest
-    dashboard/                 Preview data, stat grid
-    <domain>/module.ts         One manifest per domain
+  app/                      # routes (public, auth, dashboards)
+  components/               # UI/layout/shared components
+  config/                   # navigation, dashboard/module config
+  features/                 # domain modules (actions, queries, schemas, components)
+    accounts/
+    admissions/
+    classes/
+    parents/
+    school/
+    students/
+    teachers/
+    ...
   lib/
-    env.ts                     Public env validation
-    env.server.ts              Server-only env validation
-    safe-redirect.ts           Internal redirect guard
-    supabase/                  Browser, server, proxy, admin clients
-    storage/                   Storage provider interface
-  types/
-    database.ts                Supabase schema types
-    domain.ts                  Role, module, navigation, result types
+    auth/                   # session, guards, permissions, role mapping
+    supabase/               # browser/server/admin/proxy clients
+    school-context.ts       # tenant-scoped server client/context
+    form-state.ts           # server action result helpers
+  types/                    # domain + database types
 supabase/
-  migrations/                  Schema, RLS, storage
-  seed.sql                     Local demo data
+  migrations/
+  seed.sql
+docs/
+tests/
 ```
 
 ---
 
-## 4. Feature module contract
+## 5. Auth, roles, and guards
 
-Every domain in `src/types/domain.ts` has a key in `MODULE_KEYS` and a manifest:
+### Session/context
+`src/lib/auth/session.ts` resolves the signed-in user, profile, active school memberships, and role assignments. Disabled role assignments (`user_roles.disabled_at`) are ignored.
 
-```ts
-export type DomainModule = {
-  key: ModuleKey;
-  name: string;
-  summary: string;
-  status: "foundation" | "planned" | "in_progress";
-  capabilities: readonly string[];
-};
-```
+### Role mapping
+Supabase role keys map to dashboard roles:
+- `platform_admin`, `school_admin`, `principal`, `accountant` -> `administrator`
+- `teacher`, `counsellor` -> `teacher`
+- `student` -> `student`
+- `parent` -> `parent`
 
-The registry in `src/config/modules.ts` is the single source of truth used by:
+### Guards
+- `requireAuth()` – requires real session (preview mode exception is explicit/documented for UI review only).
+- `requireRoleAccess(role)` – enforces role workspace access; redirects to own dashboard/access pending.
+- `requireSchoolMembership()` / `getSchoolClient()` – resolves tenant context for data reads/mutations.
 
-- the role-scoped module route,
-- the module placeholder page,
-- metadata generation.
-
-### Adding a domain
-
-1. Add the key to `MODULE_KEYS` in `src/types/domain.ts`.
-2. Create `src/features/<key>/module.ts` with the manifest.
-3. Register it in `src/config/modules.ts`.
-4. Add navigation entries in `src/config/navigation.ts` where the role should see it.
-5. Add tables, indexes, and RLS in a new migration.
-6. Add server queries and actions in `src/features/<key>/`.
-7. Replace the placeholder with real screens incrementally.
-
-A module is **not** considered delivered because its placeholder exists. Delivery requires real data access, authorization, validation, states, and tests.
+Guards also block inactive/suspended linked records where applicable (e.g., inactive teacher, suspended/withdrawn student).
 
 ---
 
-## 5. Routing and role model
+## 6. Data access patterns
 
-### Dashboard routes
+### Reads
+- Server Components / server queries load data with tenant-aware Supabase clients.
+- Parent reads use verified guardian-student link checks.
+- Teacher student visibility is scoped by teacher assignments.
 
-```text
-/dashboard/administrator
-/dashboard/teacher
-/dashboard/student
-/dashboard/parent
-```
+### Mutations
+- Server Actions validate input with Zod.
+- Actions check permissions and tenant context before writes.
+- Privileged operations (invites, auth-admin lookups, role assignment/linking) use `createAdminClient()` server-side only.
 
-Each has a dedicated page so the role experience can diverge freely.
-
-### Module routes
-
-```text
-/dashboard/[role]/[module]
-```
-
-`[role]` must be one of the four dashboard roles. `[module]` must be a registered dashboard module key. Invalid combinations are rejected in `src/proxy.ts` with a `404` rewrite; the page also calls `notFound()` as a defensive fallback.
-
-Navigation links are generated by `getNavHref(role, href)`:
-
-- `/dashboard/administrator` stays as-is.
-- `/students` becomes `/dashboard/administrator/students` for the administrator.
-- `/students` becomes `/dashboard/teacher/students` for the teacher.
-
-This keeps one navigation config while producing role-scoped URLs.
-
-### Role configuration
-
-`src/config/navigation.ts` defines, per role:
-
-- label and description,
-- home URL,
-- preview user,
-- grouped navigation.
-
-The sidebar and topbar consume this config. Adding a nav item is a one-line change; the URL scoping is automatic.
-
-### Preview role switch
-
-The profile menu exposes the four preview roles. Selecting one navigates to that role's home URL. No server state is written; the URL is the source of truth. This avoids a second source of truth and the derived-state bugs that come with it.
+### No client-trusted tenancy
+Do not accept `school_id` from client payloads for authorization decisions. Resolve from membership/session.
 
 ---
 
-## 6. Application shell
+## 7. Domain modules (current)
 
-`src/components/layout/app-shell.tsx` is a client component because it owns the mobile sheet and the role switch navigation.
+- **School setup / academics**: school profile, academic years/terms, classes, sections, subjects.
+- **Students**: CRUD, directory/search/filter/pagination, profile, enrollment, guardians, documents.
+- **Teachers**: CRUD, directory, invitation, subject/class/section assignments, class-teacher/subject-teacher scope.
+- **Parents/guardians**: guardian records, student links, invitation, parent dashboard, linked-student progress views.
+- **Accounts/lifecycle**: invitation tracking, resend/revoke, disable/reactivate role access, admin user-management UI.
+- **Dashboards**: role-specific real summaries and empty states.
 
-Responsibilities:
-
-- derive the active role from the pathname,
-- render the desktop sidebar,
-- render the topbar with page label and role switch,
-- render the mobile sidebar inside a sheet,
-- provide the skip link and the content landmark,
-- render the footer.
-
-`src/app/(app)/layout.tsx` is a server component. It passes the preview flag and marks the route as request-bound. When real authentication lands, this is where the session and school context will be resolved and passed into the shell.
-
-The shell uses a fixed 272px sidebar on large screens and a sheet below the `lg` breakpoint. Content is capped at 1440px for readable line lengths on wide monitors.
+Planned/partial modules (timetable, attendance workflows, exams operations, meetings, notifications center, wellbeing/career/AI) remain scaffolded or partial unless explicitly implemented.
 
 ---
 
-## 7. UI system
+## 8. Account lifecycle
 
-The visual system lives in `src/app/globals.css` as CSS custom properties consumed by Tailwind v4.
+See `docs/ACCOUNT_LIFECYCLE.md` for the detailed flow.
 
-- Neutral page and card surfaces.
-- One restrained indigo accent for primary actions and active navigation.
-- Semantic tones for success, warning, info, and destructive states.
-- Compact, high-signal typography; tabular numerals for metrics.
-- Light and dark token sets.
-
-Shared components in `src/components/shared/`:
-
-| Component | Purpose |
-| --- | --- |
-| `PageHeader` | Eyebrow, title, description, actions. |
-| `StatCard` / `StatGrid` | Metric cards with trend and tone. |
-| `SectionCard` | Titled content surface with optional action. |
-| `DataTable` | Typed, responsive table wrapper. |
-| `StatusBadge` | Semantic status pill. |
-| `EmptyState` | Consistent no-data state. |
-| `PageLoading` | Shell and page skeletons. |
-| `PreviewNotice` | Explicit sample-data disclosure. |
-| `MiniBarChart`, `ProgressBar`, `AttendanceBar` | Lightweight data visuals. |
-| `ActivityFeed`, `ScheduleList`, `AssignmentList` | Dashboard list patterns. |
-| `UserAvatar` | Initials-based avatar with deterministic tone. |
-
-Primitives in `src/components/ui/` come from shadcn/ui and are treated as vendored code: extend through composition, not by editing generated internals unless the change is intentional and documented.
+Key rules:
+- No public registration for staff/platform roles.
+- Student/teacher/guardian accounts are invited/linked by authorized admins.
+- No automatic email-match linking; linking is explicit and school-scoped.
+- Deactivation revokes access without deleting records.
+- Invitation tokens/delivery are handled by Supabase; app tracks invitation records/status.
 
 ---
 
-## 8. Authentication flow
+## 9. Security notes
 
-```text
-/sign-in
-  │  React Hook Form + Zod
-  ▼
-signIn server action
-  │  validate again on the server
-  ▼
-supabase.auth.signInWithPassword
-  │  @supabase/ssr writes session cookies
-  ▼
-router.push(validated next path)
-```
-
-- `src/features/authentication/schemas/auth.ts` is the shared schema.
-- `src/features/authentication/components/sign-in-form.tsx` owns client validation and pending state.
-- `src/features/authentication/server/actions.ts` re-validates, fails closed if Supabase is not configured, and returns a generic error that does not leak account existence.
-- `src/lib/safe-redirect.ts` only allows single-slash internal paths, preventing open redirects.
-- `src/app/auth/callback/route.ts` exchanges a one-time code for a cookie-backed session.
-
-When Supabase is not configured, the form is disabled and the screen explains exactly which environment variables are missing. In preview mode, a separate button opens the administrator dashboard.
-
-### Session refresh and gating
-
-`src/lib/supabase/proxy.ts` refreshes the session on each request. `src/proxy.ts`:
-
-- allows `/sign-in` and `/auth/*`,
-- allows everything in preview mode,
-- otherwise redirects unauthenticated users to `/sign-in?next=...`.
-
-`NEXT_PUBLIC_DEMO_MODE=false` is the switch that turns this into a real gate.
+- Keep service-role keys server-only.
+- Server-side permission checks on every protected read/mutation.
+- RLS is mandatory defense in depth.
+- Preview/demo mode must never bypass real write protections.
+- Sensitive wellbeing/counselling/safety data is excluded from ordinary parent surfaces.
 
 ---
 
-## 9. Data access and authorization
+## 10. Testing and verification
 
-The intended request path is:
+Current verification baseline:
+- `npm run typecheck`
+- `npm run lint`
+- `npm test`
+- `npm run build`
 
-```text
-Server Component / Server Action
-  → feature query or action
-    → request-scoped Supabase client (user JWT, RLS enforced)
-      → PostgreSQL
-```
+Playwright e2e specs exist (including role portals). Local e2e can be sensitive to dev-server warmup/environment; run against a stable local app + Supabase state.
 
-Rules:
-
-1. **Never trust a client-supplied `school_id`.** Resolve membership from `auth.uid()`.
-2. **Use the request-scoped server client** for user-facing reads and writes so RLS applies.
-3. **Use the service-role client only in privileged server jobs.** It bypasses RLS and must never reach client code.
-4. **Validate every mutation with Zod on the server**, even when the client also validates.
-5. **Return typed results.** `ActionResult` distinguishes success from user-safe failure.
-6. **Keep database types generated.** `src/types/database.ts` is hand-maintained today and must be regenerated after the schema is applied.
-
-RLS is the final authority. UI checks are ergonomics, not security.
-
----
-
-## 10. Storage
-
-`src/lib/storage/index.ts` defines a provider interface so Supabase Storage can be replaced without touching feature code.
-
-Buckets:
-
-| Bucket | Access |
-| --- | --- |
-| `avatars` | Private; owner folder only. |
-| `school-assets` | Private; no object policies yet. |
-| `student-documents` | Private; closed until access rules are designed. |
-| `learning-resources` | Private; closed until access rules are designed. |
-
-The service role can manage all buckets for administrative jobs. Do not open a bucket to `public` to work around a missing policy.
-
----
-
-## 11. Error, loading, and empty states
-
-- `src/app/error.tsx` catches unexpected client-side render errors and offers retry and dashboard navigation.
-- `src/app/not-found.tsx` handles unknown routes.
-- `src/app/(app)/loading.tsx` renders the shell loading state.
-- Module and dashboard pages use `EmptyState` where a list can legitimately be empty.
-- Errors logged on the server include a code or digest, never secrets or full user records.
-
----
-
-## 12. Extension recipe
-
-To ship the first real vertical slice (students):
-
-1. Apply the schema and verify RLS with a real school administrator and teacher.
-2. Add `src/features/students/server/queries.ts` using the request-scoped client.
-3. Add `src/features/students/schemas/student.ts` with create/update validation.
-4. Add server actions that resolve the school from membership, never from the form.
-5. Replace `/dashboard/[role]/students` with a real list, filters, detail view, and create/edit flows appropriate to the role.
-6. Add loading, empty, error, and permission-denied states.
-7. Add tests for tenant isolation and role boundaries.
-8. Regenerate database types.
-
-The same sequence applies to attendance, assessment, wellbeing, and every other domain.
+See `docs/PROGRESS.md` for implementation status and known gaps.

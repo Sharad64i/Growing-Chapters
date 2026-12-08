@@ -55,13 +55,13 @@ The Day 1 foundation is complete. Everything below is the path from a labelled p
 - [x] Root and dashboard index redirect correctly.
 - [x] Auth callback rejects a missing code and returns to sign-in.
 
-### Explicitly not done
+### Status update (post-foundation)
 
-- Migrations have not been applied to a live Supabase project here.
-- RLS has not been exercised with real users.
-- No domain CRUD exists.
-- No automated tests exist yet.
-- Sign-up, recovery, invitations, and MFA are not implemented.
+- Goals 1-3 foundation delivered (auth/RBAC, school/academic structure, student management CRUD).
+- Goals 4-6 and account lifecycle baseline also implemented (teachers, parents/guardians, role portals, invitations/linking/deactivation).
+- Migrations were applied in local Supabase during development; production/staging verification still needs to be recorded.
+- Automated checks exist (`npm run typecheck`, `npm run lint`, `npm test`, `npm run build`; Playwright specs present).
+- Still pending: public sign-up/recovery/MFA, multi-school switcher UX, bulk import, full audit log, formal SQL-level RLS verification record, and account-lifecycle hardening (auth-user ban/revoke, invitation acceptance reconciliation, last-login, password reset UI).
 
 ---
 
