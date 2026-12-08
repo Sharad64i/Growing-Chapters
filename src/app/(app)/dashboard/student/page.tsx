@@ -20,12 +20,17 @@ import { StatGrid } from "@/features/dashboard/components/stat-grid";
 import { studentPreview } from "@/features/dashboard/data/preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { requireRoleAccess } from "@/lib/auth/guards";
 
 export const metadata: Metadata = {
   title: "Student dashboard",
 };
 
-export default function StudentDashboardPage() {
+export const instant = false;
+
+export default async function StudentDashboardPage() {
+  await requireRoleAccess("student");
+
   return (
     <div className="space-y-6">
       <PreviewNotice />

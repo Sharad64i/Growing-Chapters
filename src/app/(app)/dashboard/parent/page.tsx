@@ -19,11 +19,14 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { requireRoleAccess } from "@/lib/auth/guards";
 import { cn } from "cn";
 
 export const metadata: Metadata = {
   title: "Parent dashboard",
 };
+
+export const instant = false;
 
 const eventDot = {
   positive: "bg-success",
@@ -33,7 +36,9 @@ const eventDot = {
   neutral: "bg-border",
 } as const;
 
-export default function ParentDashboardPage() {
+export default async function ParentDashboardPage() {
+  await requireRoleAccess("parent");
+
   const { child, attendance } = parentPreview;
   const attendanceRate = Math.round((attendance.present / attendance.total) * 100);
 

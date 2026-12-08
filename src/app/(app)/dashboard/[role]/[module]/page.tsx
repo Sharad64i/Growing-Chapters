@@ -8,6 +8,7 @@ import {
   isDashboardModuleKey,
 } from "@/config/modules";
 import { dashboardRoles, isDashboardRole } from "@/config/navigation";
+import { requireRoleAccess } from "@/lib/auth/guards";
 
 type ModulePageProps = {
   params: Promise<{ role: string; module: string }>;
@@ -46,6 +47,8 @@ export default async function ModulePage({ params }: ModulePageProps) {
   if (!isDashboardRole(role) || !isDashboardModuleKey(module)) {
     notFound();
   }
+
+  await requireRoleAccess(role);
 
   return <ModulePlaceholderPage moduleKey={module} role={role} />;
 }

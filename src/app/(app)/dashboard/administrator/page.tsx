@@ -18,10 +18,13 @@ import { StatGrid } from "@/features/dashboard/components/stat-grid";
 import { administratorPreview } from "@/features/dashboard/data/preview";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
+import { requireRoleAccess } from "@/lib/auth/guards";
 
 export const metadata: Metadata = {
   title: "Administrator dashboard",
 };
+
+export const instant = false;
 
 type Flag = (typeof administratorPreview.flags)[number];
 
@@ -54,7 +57,9 @@ const flagColumns: readonly DataTableColumn<Flag>[] = [
   },
 ];
 
-export default function AdministratorDashboardPage() {
+export default async function AdministratorDashboardPage() {
+  await requireRoleAccess("administrator");
+
   return (
     <div className="space-y-6">
       <PreviewNotice />

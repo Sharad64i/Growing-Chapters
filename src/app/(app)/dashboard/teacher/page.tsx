@@ -16,11 +16,14 @@ import { StatGrid } from "@/features/dashboard/components/stat-grid";
 import { teacherPreview } from "@/features/dashboard/data/preview";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
+import { requireRoleAccess } from "@/lib/auth/guards";
 import { cn } from "cn";
 
 export const metadata: Metadata = {
   title: "Teacher dashboard",
 };
+
+export const instant = false;
 
 const noteTone = {
   positive: "border-l-success",
@@ -38,7 +41,9 @@ const noteLabel = {
   neutral: "Note",
 } as const;
 
-export default function TeacherDashboardPage() {
+export default async function TeacherDashboardPage() {
+  await requireRoleAccess("teacher");
+
   return (
     <div className="space-y-6">
       <PreviewNotice />
