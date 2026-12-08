@@ -14,6 +14,7 @@ const allPermissions: Permission[] = [
   "students.manage",
   "students.documents",
   "teachers.read",
+  "teachers.manage",
   "roles.manage",
 ];
 
@@ -24,8 +25,10 @@ describe("roleCan", () => {
     }
   });
 
-  it("limits teachers to reading students", () => {
+  it("limits teachers to reading students and teachers", () => {
     expect(roleCan("teacher", "students.read")).toBe(true);
+    expect(roleCan("teacher", "teachers.read")).toBe(true);
+    expect(roleCan("teacher", "teachers.manage")).toBe(false);
     expect(roleCan("teacher", "students.manage")).toBe(false);
     expect(roleCan("teacher", "academics.manage")).toBe(false);
     expect(roleCan("teacher", "roles.manage")).toBe(false);

@@ -131,11 +131,16 @@ on conflict (id) do nothing;
 -- Demo people (no auth accounts) --------------------------------------------
 
 insert into public.teachers (
-  id, school_id, employee_number, joined_on, qualification, specialization, status
+  id, school_id, first_name, last_name, email, phone,
+  employee_number, joined_on, qualification, specialization, status
 )
 values (
   'a0000000-0000-4000-8000-000000000001',
   '11111111-1111-4111-8111-111111111111',
+  'Daniel',
+  'Mensah',
+  'teacher@nextchapter.test',
+  '+91 90000 00002',
   'NIS-T-014',
   '2021-06-01',
   'MSc Mathematics, BEd',

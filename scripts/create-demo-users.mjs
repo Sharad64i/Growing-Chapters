@@ -171,6 +171,31 @@ async function main() {
     }
   }
 
+  // Link demo teacher auth account to the seeded teacher profile when present.
+  const teacherUserId = byEmail.get("teacher@nextchapter.test");
+  if (teacherUserId) {
+    const teachers = await rest(
+      `teachers?select=id,user_id&school_id=eq.${school.id}&employee_number=eq.NIS-T-014`,
+    );
+    const teacher = teachers[0];
+    if (teacher && !teacher.user_id) {
+      const response = await fetch(
+        `${url}/rest/v1/teachers?id=eq.${teacher.id}&school_id=eq.${school.id}`,
+        {
+          method: "PATCH",
+          headers: authHeaders({ Prefer: "return=minimal" }),
+          body: JSON.stringify({ user_id: teacherUserId }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(
+          `Link teacher failed: ${response.status} ${await response.text()}`,
+        );
+      }
+      console.log("linked teacher profile");
+    }
+  }
+
   console.log(`\n${demoUsers.length} demo accounts ready on ${school.slug}.`);
 }
 
