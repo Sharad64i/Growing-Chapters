@@ -37,6 +37,10 @@ export const MODULE_KEYS = [
   "wellbeing",
   "safety",
   "notifications",
+  "messages",
+  "announcements",
+  "profile",
+  "children",
   "administration",
 ] as const;
 

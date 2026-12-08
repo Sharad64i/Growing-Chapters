@@ -12,6 +12,7 @@ import {
   GraduationCap,
   HeartHandshake,
   LayoutDashboard,
+  MessageSquare,
   Settings2,
   ShieldCheck,
   Users,
@@ -203,6 +204,7 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
         items: [
           { label: "Dashboard", href: "/dashboard/parent", icon: LayoutDashboard },
           { label: "Notifications", href: "/notifications", icon: Bell, badge: "1" },
+          { label: "Messages", href: "/messages", icon: MessageSquare },
         ],
       },
       {
@@ -224,8 +226,10 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
       {
         label: "School",
         items: [
+          { label: "Announcements", href: "/announcements", icon: Bell },
           { label: "School & campuses", href: "/school", icon: Building2 },
           { label: "Career guidance", href: "/career", icon: Compass },
+          { label: "My profile", href: "/profile", icon: Users },
         ],
       },
     ],
