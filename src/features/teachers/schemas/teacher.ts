@@ -105,16 +105,30 @@ export const teacherClassAssignmentSchema = z
         typeof value === "string" && value.trim() === "" ? undefined : value,
       z.string().uuid("Choose a section").optional(),
     ),
+    subject_id: z.preprocess(
+      (value) =>
+        typeof value === "string" && value.trim() === "" ? undefined : value,
+      z.string().uuid("Choose a subject").optional(),
+    ),
     academic_year_id: z.string().uuid("Choose an academic year"),
+    is_class_teacher: z.preprocess(
+      (value) => value === "on" || value === "true" || value === true,
+      z.boolean().default(false),
+    ),
   })
   .superRefine((values, context) => {
-    // Section is optional (teacher may be assigned to whole class).
-    // If provided, UI should constrain to selected class.
     if (!values.class_id && values.section_id) {
       context.addIssue({
         code: "custom",
         path: ["class_id"],
         message: "Choose a class before choosing a section",
+      });
+    }
+    if (!values.is_class_teacher && !values.subject_id) {
+      context.addIssue({
+        code: "custom",
+        path: ["subject_id"],
+        message: "Select a subject, or mark this as a class teacher assignment.",
       });
     }
   });

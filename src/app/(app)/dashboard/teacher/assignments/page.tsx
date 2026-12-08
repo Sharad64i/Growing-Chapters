@@ -99,20 +99,24 @@ export default async function TeacherAssignmentsPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead>Role</TableHead>
                       <TableHead>Class</TableHead>
                       <TableHead>Section</TableHead>
+                      <TableHead>Subject</TableHead>
                       <TableHead>Academic year</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {profile.classAssignments.map((assignment) => (
                       <TableRow key={assignment.id}>
+                        <TableCell>{assignment.is_class_teacher ? "Class teacher" : "Subject teacher"}</TableCell>
                         <TableCell className="font-medium">
                           {assignment.className}
                         </TableCell>
                         <TableCell>
                           {assignment.sectionName ?? "All sections"}
                         </TableCell>
+                        <TableCell>{assignment.subjectName ?? "—"}</TableCell>
                         <TableCell>{assignment.academicYearName}</TableCell>
                       </TableRow>
                     ))}
