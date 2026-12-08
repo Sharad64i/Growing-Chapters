@@ -49,3 +49,8 @@ This document describes the current account provisioning, linking, and access mo
 - RLS enabled on account lifecycle tables.
 - No service-role keys exposed to browser.
 - No public Super Admin registration.
+
+## 7) Password reset
+- Sign-in includes a forgot-password flow.
+- Reset requests use Supabase `resetPasswordForEmail` and redirect through `/auth/callback` to `/reset-password`.
+- Authenticated recovery sessions can set a new password from `/reset-password`.

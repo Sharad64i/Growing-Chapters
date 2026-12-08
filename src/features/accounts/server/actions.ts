@@ -178,6 +178,20 @@ export async function revokeInvitationAction(_prev: FormState, formData: FormDat
   return successState("Invitation revoked.");
 }
 
+async function syncAuthBanForUser(admin: ReturnType<typeof createAdminClient>, userId: string) {
+  const { data: activeRoles } = await admin
+    .from("user_roles")
+    .select("id")
+    .eq("user_id", userId)
+    .is("disabled_at", null)
+    .limit(1);
+
+  const hasActiveRoles = (activeRoles?.length ?? 0) > 0;
+  // Global auth ban is only used when the user has no active role assignments left.
+  // This preserves multi-school users while still revoking access when fully disabled.
+  await admin.auth.admin.updateUserById(userId, { ban_duration: hasActiveRoles ? "none" : "876000h" });
+}
+
 export async function setAccountAccessAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const client = await requireManager();
   if (!client) return errorState(NO_PERMISSION);
@@ -199,6 +213,17 @@ export async function setAccountAccessAction(_prev: FormState, formData: FormDat
     .eq("school_id", client.schoolId);
 
   if (error) return dbError("Could not update account access.", error.code);
+
+  // Best-effort session revocation / auth lock. Role disable is the source of truth for app access.
+  try {
+    if (action === "disable") {
+      await admin.auth.admin.signOut(userId);
+    }
+    await syncAuthBanForUser(admin, userId);
+  } catch {
+    // Do not fail the role update if auth-admin revocation is unavailable; guards still block access.
+  }
+
   revalidateAccounts();
   return successState(action === "disable" ? "Account access disabled." : "Account access reactivated.");
 }

@@ -92,9 +92,9 @@ export function SignInForm({ redirectTo, disabled = false }: SignInFormProps) {
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-3">
           <Label htmlFor="password">Password</Label>
-          <span className="text-[11px] text-muted-foreground">
-            Password recovery coming Day 2
-          </span>
+          <a href="/forgot-password" className="text-[11px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            Forgot password?
+          </a>
         </div>
         <Input
           id="password"

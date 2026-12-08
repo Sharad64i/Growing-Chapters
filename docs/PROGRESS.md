@@ -52,14 +52,17 @@ This file tracks what is actually implemented in the codebase. It complements `d
 - Student portal invitation/linking flow (admin-managed).
 - Platform-admin school-admin invitation action.
 - Admin user-management page (accounts/invitations, resend/revoke, disable/reactivate).
+- Password reset request/set-new-password UI flow (Supabase recovery).
+- Disable action also attempts Supabase auth session revocation and global ban when no active roles remain (best-effort; role disable is source of truth).
 - Account lifecycle docs: `docs/ACCOUNT_LIFECYCLE.md`.
 
 ## Partially implemented / needs follow-up
-- Assignment-scoped RLS tightening (app/server scoping exists; some DB policies remain broad).
-- Full invitation acceptance reconciliation (Supabase handles token delivery; app tracks invitation records).
-- Auth-user ban/disable in Supabase Auth on deactivation (currently role disable + guards).
-- Last-login tracking, password reset UI, full school-admin provisioning UX.
-- Student login UX beyond admin invite/link.
+- Assignment-scoped RLS tightening added in migration `20261208140000_rls_assignment_scope.sql` (teacher assignment visibility + teacher-student access helper; still needs production/staging SQL verification).
+- Full invitation acceptance reconciliation (Supabase handles token delivery; app tracks invitation records; no webhook/reconciliation job).
+- Auth-user ban/disable on deactivation is best-effort (global sign-out + ban only when no active roles remain). Role disable remains source of truth.
+- Last-login tracking not implemented.
+- School-admin provisioning workflow is minimal (invite action exists).
+- Student activation is admin invite/link only (no self-serve activation reconciliation).
 - Timetable, homework evaluation/submission workflows, exam scheduling, meeting schedules, notification center (placeholders/empty states where not built).
 - Bulk student import.
 

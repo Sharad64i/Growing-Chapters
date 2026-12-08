@@ -9,7 +9,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getVerifiedLinkedStudent, listAssignmentsForStudent, listAttendanceForStudent, listFeedbackForStudent, listResultsForStudent } from "@/features/parents/server/queries";
+import { getParentPortalContext, getVerifiedLinkedStudent, listAssignmentsForStudent, listAttendanceForStudent, listFeedbackForStudent, listResultsForStudent } from "@/features/parents/server/queries";
 import { requireRoleAccess } from "@/lib/auth/guards";
 import { CalendarCheck, ClipboardList, GraduationCap, MessageSquare } from "lucide-react";
 
@@ -22,7 +22,8 @@ export default async function ChildProgressPage({ params }: { params: Promise<{ 
   const verified = await getVerifiedLinkedStudent(studentId);
   if (!verified) notFound();
 
-  const [attendance, assignments, results, feedback] = await Promise.all([
+  const [portal, attendance, assignments, results, feedback] = await Promise.all([
+    getParentPortalContext(),
     listAttendanceForStudent(studentId),
     listAssignmentsForStudent(studentId),
     listResultsForStudent(studentId),
@@ -30,6 +31,7 @@ export default async function ChildProgressPage({ params }: { params: Promise<{ 
   ]);
 
   const { student } = verified;
+  const siblings = (portal?.linkedStudents ?? []).filter((s) => s.id !== student.id);
   const present = attendance.filter((a) => a.status === "present").length;
   const total = attendance.length;
   const rate = total > 0 ? Math.round((present / total) * 100) : null;
@@ -37,6 +39,18 @@ export default async function ChildProgressPage({ params }: { params: Promise<{ 
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Child progress" title={`${student.first_name} ${student.last_name}`} description={`${student.className ?? "Class not assigned"}${student.sectionName ? ` · Section ${student.sectionName}` : ""}`} actions={<Button variant="outline" asChild><Link href="/dashboard/parent"><ArrowLeft className="size-4" aria-hidden />Back</Link></Button>} />
+
+      {siblings.length > 0 ? (
+        <SectionCard title="Switch child" description="View another linked child.">
+          <div className="flex flex-wrap gap-2">
+            {siblings.map((child) => (
+              <Button key={child.id} variant="outline" size="sm" asChild>
+                <Link href={`/dashboard/parent/children/${child.id}`}>{child.first_name} {child.last_name}</Link>
+              </Button>
+            ))}
+          </div>
+        </SectionCard>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SectionCard title="Attendance"><p className="text-2xl font-semibold">{rate !== null ? `${rate}%` : "—"}</p><p className="text-xs text-muted-foreground">{total > 0 ? `${present}/${total} days present` : "No attendance records yet"}</p></SectionCard>
