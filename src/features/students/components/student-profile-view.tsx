@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { GuardianForm } from "@/features/students/components/guardian-form";
+import { InviteStudentForm } from "@/features/accounts/components/invite-student-form";
 import { UploadDocumentForm } from "@/features/students/components/upload-document-form";
 import {
   ENROLLMENT_STATUS_LABELS,
@@ -150,6 +151,18 @@ export function StudentProfileView({
           </dl>
         </div>
       </SectionCard>
+
+      {canManage ? (
+        <SectionCard title="Portal access" description="Invite this student to sign in to their own account.">
+          {student.user_id ? (
+            <p className="text-sm text-muted-foreground">This student already has a linked sign-in account.</p>
+          ) : (
+            <Disclosure summary="Send student invitation">
+              <InviteStudentForm studentId={student.id} defaultFirstName={student.first_name} defaultLastName={student.last_name} />
+            </Disclosure>
+          )}
+        </SectionCard>
+      ) : null}
 
       <SectionCard
         title="Guardians"
