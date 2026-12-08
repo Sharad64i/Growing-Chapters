@@ -8,7 +8,8 @@ import { initialFormState, type FormState } from "@/lib/form-state";
 
 type DeleteFormProps = {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
-  id: string;
+  id?: string;
+  fields?: Record<string, string>;
   label: string;
   confirmMessage: string;
   className?: string;
@@ -22,6 +23,7 @@ type DeleteFormProps = {
 export function DeleteForm({
   action,
   id,
+  fields,
   label,
   confirmMessage,
   className,
@@ -38,7 +40,15 @@ export function DeleteForm({
         }
       }}
     >
-      <input type="hidden" name="id" value={id} />
+      {id ? <input type="hidden" name="id" value={id} /> : null}
+      {Object.entries(fields ?? {}).map(([fieldName, value]) => (
+        <input
+          key={fieldName}
+          type="hidden"
+          name={fieldName}
+          value={value}
+        />
+      ))}
       <SubmitButton variant="ghost" size="sm" pendingLabel="Removing…">
         <Trash2 className="size-3.5" aria-hidden />
         {label}
