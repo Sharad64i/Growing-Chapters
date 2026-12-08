@@ -192,6 +192,67 @@ export async function listStudents(
   };
 }
 
+export type TeacherStudentScope = {
+  classSectionPairs: Array<{ classId: string; sectionId: string | null }>;
+};
+
+function matchesTeacherScope(
+  student: { class_id: string | null; section_id: string | null },
+  scope: TeacherStudentScope,
+) {
+  return scope.classSectionPairs.some((pair) => {
+    if (pair.classId !== student.class_id) return false;
+    if (!pair.sectionId) return true;
+    return pair.sectionId === student.section_id;
+  });
+}
+
+export async function listStudentsForTeacher(
+  filters: StudentListFilters = {},
+  scope: TeacherStudentScope,
+): Promise<StudentPage> {
+  const { supabase, schoolId } = await getSchoolClient();
+  const page = Math.max(1, Math.floor(filters.page ?? 1));
+
+  let query = supabase
+    .from("students")
+    .select("*")
+    .eq("school_id", schoolId)
+    .is("deleted_at", null)
+    .order("last_name", { ascending: true })
+    .order("first_name", { ascending: true });
+
+  const search = cleanSearch(filters.search);
+  if (search) {
+    query = query.or(
+      `first_name.ilike.%${search}%,last_name.ilike.%${search}%,admission_number.ilike.%${search}%`,
+    );
+  }
+  if (filters.classId) query = query.eq("class_id", filters.classId);
+  if (filters.sectionId) query = query.eq("section_id", filters.sectionId);
+  if (filters.status) query = query.eq("status", filters.status);
+
+  const { data, error } = await query;
+  if (error) {
+    console.error("[students] Could not load scoped students", error.code);
+    return { items: [], total: 0, page, pageSize: PAGE_SIZE, totalPages: 0 };
+  }
+
+  const lookups = await loadLookups(supabase, schoolId);
+  const scoped = (data ?? [])
+    .filter((s) => matchesTeacherScope(s, scope))
+    .map((student) => ({
+      ...student,
+      className: student.class_id ? (lookups.classById.get(student.class_id)?.name ?? null) : null,
+      sectionName: student.section_id ? (lookups.sectionById.get(student.section_id)?.name ?? null) : null,
+    }));
+
+  const total = scoped.length;
+  const from = (page - 1) * PAGE_SIZE;
+  const items = scoped.slice(from, from + PAGE_SIZE);
+  return { items, total, page, pageSize: PAGE_SIZE, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+}
+
 export async function getStudentProfile(
   studentId: string,
 ): Promise<StudentProfile | null> {

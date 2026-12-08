@@ -146,6 +146,8 @@ export type UserRoleRow = Timestamped & {
   user_id: string;
   role_id: string;
   school_id: string | null;
+  disabled_at: string | null;
+  disabled_by: string | null;
 };
 
 export type AcademicYearRow = Timestamped & {
@@ -267,6 +269,8 @@ export type TeacherClassAssignmentRow = Timestamped & {
   teacher_id: string;
   class_id: string;
   section_id: string | null;
+  subject_id: string | null;
+  is_class_teacher: boolean;
   academic_year_id: string;
 };
 
@@ -300,6 +304,20 @@ export type StudentAssignmentRow = Timestamped & {
   due_date: string | null;
   status: "assigned" | "submitted" | "reviewed" | "overdue";
   created_by: string | null;
+};
+
+export type AccountInvitationRow = Timestamped & {
+  school_id: string;
+  profile_type: "teacher" | "student" | "guardian" | "school_admin";
+  profile_id: string;
+  user_id: string | null;
+  email: string;
+  role_key: "teacher" | "student" | "parent" | "school_admin";
+  status: "pending" | "accepted" | "revoked" | "expired";
+  invited_by: string | null;
+  last_sent_at: string;
+  accepted_at: string | null;
+  revoked_at: string | null;
 };
 
 export type ParentMessageRow = Timestamped & {
@@ -423,6 +441,11 @@ export type Database = {
         ParentMessageRow,
         InsertOf<ParentMessageRow>,
         Partial<ParentMessageRow>
+      >;
+      account_invitations: Table<
+        AccountInvitationRow,
+        InsertOf<AccountInvitationRow>,
+        Partial<AccountInvitationRow>
       >;
       student_attendance: Table<
         StudentAttendanceRow,

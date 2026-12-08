@@ -91,16 +91,43 @@ describe("assignment schemas", () => {
     expect(result.success).toBe(true);
   });
 
-  it("accepts a class assignment without a section", () => {
+  it("accepts a class teacher assignment without a section", () => {
     const result = teacherClassAssignmentSchema.safeParse({
       class_id: "40000000-0000-4000-8000-000000000008",
       section_id: "",
+      subject_id: "",
+      is_class_teacher: "true",
       academic_year_id: "22222222-2222-4222-8222-222222222222",
     });
 
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.section_id).toBeUndefined();
+      expect(result.data.is_class_teacher).toBe(true);
     }
+  });
+
+  it("accepts a subject-teaching assignment for a class", () => {
+    const result = teacherClassAssignmentSchema.safeParse({
+      class_id: "40000000-0000-4000-8000-000000000008",
+      section_id: "50000000-0000-4000-8000-000000000008",
+      subject_id: "60000000-0000-4000-8000-000000000001",
+      is_class_teacher: "false",
+      academic_year_id: "22222222-2222-4222-8222-222222222222",
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects class assignment with neither subject nor class-teacher flag", () => {
+    const result = teacherClassAssignmentSchema.safeParse({
+      class_id: "40000000-0000-4000-8000-000000000008",
+      section_id: "",
+      subject_id: "",
+      is_class_teacher: "false",
+      academic_year_id: "22222222-2222-4222-8222-222222222222",
+    });
+
+    expect(result.success).toBe(false);
   });
 });

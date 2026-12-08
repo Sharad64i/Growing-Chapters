@@ -1,4 +1,4 @@
-import "server-only";
+﻿import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -48,6 +48,7 @@ export type TeacherSubjectAssignment = TeacherSubjectAssignmentRow & {
 export type TeacherClassAssignment = TeacherClassAssignmentRow & {
   className: string;
   sectionName: string | null;
+  subjectName: string | null;
   academicYearName: string;
 };
 
@@ -174,7 +175,7 @@ export async function getTeacherProfile(
     return {
       ...assignment,
       subjectName: subject?.name ?? "Unknown subject",
-      subjectCode: subject?.code ?? "—",
+      subjectCode: subject?.code ?? "â€”",
       academicYearName: year?.name ?? "Unknown year",
     };
   });
@@ -187,6 +188,9 @@ export async function getTeacherProfile(
       lookups.classById.get(assignment.class_id)?.name ?? "Unknown class",
     sectionName: assignment.section_id
       ? (lookups.sectionById.get(assignment.section_id)?.name ?? null)
+      : null,
+    subjectName: assignment.subject_id
+      ? (lookups.subjectById.get(assignment.subject_id)?.name ?? null)
       : null,
     academicYearName:
       lookups.yearById.get(assignment.academic_year_id)?.name ?? "Unknown year",
@@ -276,3 +280,51 @@ export async function getCurrentTeacherProfile(): Promise<TeacherProfile | null>
 
   return getTeacherProfile(teacher.id);
 }
+
+export type TeacherPortalScope = {
+  teacher: TeacherRow;
+  classSectionPairs: Array<{ classId: string; sectionId: string | null }>;
+  classTeacherPairs: Array<{ classId: string; sectionId: string | null }>;
+  subjectIds: string[];
+  hasAssignments: boolean;
+};
+
+export async function getCurrentTeacherPortalScope(): Promise<TeacherPortalScope | null> {
+  const { supabase, schoolId, context } = await getSchoolClient();
+
+  const { data: teacher } = await supabase
+    .from("teachers")
+    .select("*")
+    .eq("school_id", schoolId)
+    .eq("user_id", context.user.id)
+    .maybeSingle();
+
+  if (!teacher) return null;
+
+  const [{ data: classAssignments }, { data: subjectAssignments }] = await Promise.all([
+    supabase
+      .from("teacher_class_assignments")
+      .select("class_id, section_id, subject_id, is_class_teacher")
+      .eq("school_id", schoolId)
+      .eq("teacher_id", teacher.id),
+    supabase
+      .from("teacher_subject_assignments")
+      .select("subject_id")
+      .eq("school_id", schoolId)
+      .eq("teacher_id", teacher.id),
+  ]);
+
+  const classSectionPairs = (classAssignments ?? []).map((a) => ({ classId: a.class_id, sectionId: a.section_id }));
+  const classTeacherPairs = (classAssignments ?? []).filter((a) => a.is_class_teacher).map((a) => ({ classId: a.class_id, sectionId: a.section_id }));
+  const subjectIds = [...new Set([...(subjectAssignments ?? []).map((a) => a.subject_id), ...(classAssignments ?? []).map((a) => a.subject_id).filter((id): id is string => Boolean(id))])];
+
+  return {
+    teacher,
+    classSectionPairs,
+    classTeacherPairs,
+    subjectIds,
+    hasAssignments: classSectionPairs.length > 0 || subjectIds.length > 0,
+  };
+}
+
+export { teacherCanAccessStudent } from "@/features/teachers/server/scope";

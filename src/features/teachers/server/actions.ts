@@ -376,6 +376,8 @@ export async function addTeacherClassAssignmentAction(
     teacher_id: teacherId,
     class_id: parsed.data.class_id,
     section_id: parsed.data.section_id ?? null,
+    subject_id: parsed.data.subject_id ?? null,
+    is_class_teacher: parsed.data.is_class_teacher,
     academic_year_id: parsed.data.academic_year_id,
   });
 

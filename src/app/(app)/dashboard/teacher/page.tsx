@@ -1,198 +1,126 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  ArrowRight,
-  CalendarDays,
-  ClipboardCheck,
-  TrendingUp,
-  Users,
-} from "lucide-react";
+import { ArrowRight, BookOpen, GraduationCap, Users } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
-import { PreviewNotice } from "@/components/shared/preview-notice";
-import { ScheduleList } from "@/components/shared/schedule-list";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatGrid } from "@/features/dashboard/components/stat-grid";
-import { teacherPreview } from "@/features/dashboard/data/preview";
-import { StatusBadge } from "@/components/shared/status-badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getCurrentTeacherProfile, getCurrentTeacherPortalScope } from "@/features/teachers/server/queries";
+import { listStudentsForTeacher } from "@/features/students/server/queries";
+import { listAnnouncements } from "@/features/parents/server/queries";
 import { requireRoleAccess } from "@/lib/auth/guards";
-import { cn } from "cn";
 
-export const metadata: Metadata = {
-  title: "Teacher dashboard",
-};
-
+export const metadata: Metadata = { title: "Teacher dashboard" };
 export const instant = false;
-
-const noteTone = {
-  positive: "border-l-success",
-  warning: "border-l-warning",
-  info: "border-l-info",
-  critical: "border-l-destructive",
-  neutral: "border-l-border",
-} as const;
-
-const noteLabel = {
-  positive: "Doing well",
-  warning: "Needs support",
-  info: "Next step",
-  critical: "Urgent",
-  neutral: "Note",
-} as const;
 
 export default async function TeacherDashboardPage() {
   await requireRoleAccess("teacher");
 
+  const [profile, scope, announcements] = await Promise.all([
+    getCurrentTeacherProfile(),
+    getCurrentTeacherPortalScope(),
+    listAnnouncements(),
+  ]);
+
+  const studentCount = scope && scope.classSectionPairs.length > 0
+    ? (await listStudentsForTeacher({ page: 1 }, { classSectionPairs: scope.classSectionPairs })).total
+    : 0;
+
+  const classCount = new Set((scope?.classSectionPairs ?? []).map((p) => `${p.classId}:${p.sectionId ?? "all"}`)).size;
+  const subjectCount = new Set((scope?.subjectIds ?? [])).size;
+  const classTeacherCount = scope?.classTeacherPairs.length ?? 0;
+
   return (
     <div className="space-y-6">
-      <PreviewNotice />
-
       <PageHeader
-        eyebrow="Teaching overview · Term 2, Week 6"
-        title="Good morning, Daniel"
-        description="Your timetable, marking queue and the students who need a check-in today."
+        eyebrow="Teaching overview"
+        title={profile ? `Welcome back, ${profile.teacher.first_name}` : "Teacher dashboard"}
+        description="Your assignments, students, and school updates in one place."
         actions={
-          <>
-            <Button variant="outline" size="lg" asChild>
-              <Link href="/dashboard/teacher/students">
-                My students
-                <ArrowRight className="size-3.5" aria-hidden />
-              </Link>
-            </Button>
-            <Button size="lg" asChild>
-              <Link href="/dashboard/teacher/assignments">
-                Open assignments
-                <ArrowRight className="size-3.5" aria-hidden />
-              </Link>
-            </Button>
-          </>
+          <Button variant="outline" size="lg" asChild>
+            <Link href="/dashboard/teacher/assignments">My assignments <ArrowRight className="size-3.5" aria-hidden /></Link>
+          </Button>
         }
       />
 
-      <StatGrid
-        stats={teacherPreview.stats}
-        icons={[CalendarDays, Users, ClipboardCheck, TrendingUp]}
-      />
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <SectionCard
-          className="lg:col-span-2"
-          title="Today's schedule"
-          description="Monday, 7 December · Riverside Campus"
-          action={
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/dashboard/teacher/academics">
-                Full timetable
-                <ArrowRight className="size-3.5" aria-hidden />
-              </Link>
-            </Button>
-          }
-        >
-          <ScheduleList items={teacherPreview.schedule} highlightIndex={1} />
+      {!profile || !scope ? (
+        <SectionCard title="No teacher profile linked" description="Your account is signed in, but no teacher record is linked to it yet.">
+          <p className="text-sm text-muted-foreground">Ask a school administrator to link your teacher profile to your account.</p>
         </SectionCard>
+      ) : (
+        <>
+          <StatGrid
+            stats={[
+              { label: "Assigned classes", value: String(classCount), detail: "Class/section assignments", tone: "neutral" },
+              { label: "Subjects", value: String(subjectCount), detail: "Subjects you teach", tone: "neutral" },
+              { label: "Students in scope", value: String(studentCount), detail: "Students in assigned classes", tone: "neutral" },
+              { label: "Class teacher roles", value: String(classTeacherCount), detail: "Homeroom responsibilities", tone: classTeacherCount > 0 ? "positive" : "neutral" },
+            ]}
+            icons={[GraduationCap, BookOpen, Users, Users]}
+          />
 
-        <SectionCard
-          title="Grading queue"
-          description="28 submissions to review"
-          action={
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/dashboard/teacher/examinations">Gradebook</Link>
-            </Button>
-          }
-        >
-          <ul className="space-y-3">
-            {teacherPreview.grading.map((item) => (
-              <li
-                key={item.title}
-                className="rounded-lg border border-border p-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {item.title}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{item.detail}</p>
-                  </div>
-                  <StatusBadge tone={item.tone}>{item.due}</StatusBadge>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-      </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <SectionCard title="Assigned classes & sections" description="Where you teach or serve as class teacher." action={<Button variant="ghost" size="sm" asChild><Link href="/dashboard/teacher/students">My students</Link></Button>}>
+              {profile.classAssignments.length === 0 ? (
+                <EmptyState icon={Users} title="No class assignments" description="When an administrator assigns you to classes or sections, they will appear here." />
+              ) : (
+                <ul className="divide-y divide-border">
+                  {profile.classAssignments.map((a) => (
+                    <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
+                      <div>
+                        <p className="text-sm font-medium text-foreground">{a.className}{a.sectionName ? ` Â· Section ${a.sectionName}` : " Â· All sections"}</p>
+                        <p className="text-xs text-muted-foreground">{a.subjectName ?? (a.is_class_teacher ? "Class teacher" : "Assignment")} Â· {a.academicYearName}</p>
+                      </div>
+                      <Badge variant={a.is_class_teacher ? "default" : "secondary"}>{a.is_class_teacher ? "Class teacher" : "Subject teacher"}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SectionCard>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <SectionCard
-          title="Class pulse"
-          description="Attendance this week"
-          action={
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/dashboard/teacher/analytics">Details</Link>
-            </Button>
-          }
-        >
-          <ul className="space-y-4">
-            {teacherPreview.classPulse.map((item) => (
-              <li key={item.label} className="space-y-1.5">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-sm font-medium text-foreground">
-                    {item.label}
-                  </span>
-                  <span className="numeric text-sm font-semibold text-foreground">
-                    {item.value}%
-                  </span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: `${item.value}%` }}
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">{item.detail}</p>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
+            <SectionCard title="Assigned subjects" description="Subjects you are responsible for." action={<Button variant="ghost" size="sm" asChild><Link href="/dashboard/teacher/assignments">View all</Link></Button>}>
+              {profile.subjectAssignments.length === 0 && profile.classAssignments.filter(a => a.subjectName).length === 0 ? (
+                <EmptyState icon={BookOpen} title="No subjects assigned" description="Subject assignments will appear here." />
+              ) : (
+                <ul className="divide-y divide-border">
+                  {profile.subjectAssignments.map((a) => (
+                    <li key={a.id} className="py-3 first:pt-0 last:pb-0">
+                      <p className="text-sm font-medium text-foreground">{a.subjectName}</p>
+                      <p className="text-xs text-muted-foreground">{a.subjectCode} Â· {a.academicYearName}</p>
+                    </li>
+                  ))}
+                  {profile.classAssignments.filter(a => a.subjectName && !profile.subjectAssignments.some(s => s.subject_id === a.subject_id)).map((a) => (
+                    <li key={a.id} className="py-3 first:pt-0 last:pb-0">
+                      <p className="text-sm font-medium text-foreground">{a.subjectName}</p>
+                      <p className="text-xs text-muted-foreground">{a.className}{a.sectionName ? ` Â· ${a.sectionName}` : ""} Â· {a.academicYearName}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SectionCard>
+          </div>
 
-        <SectionCard
-          className="lg:col-span-2"
-          title="Student notes"
-          description="Observations worth acting on this week"
-          action={
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/dashboard/teacher/students">
-                All students
-                <ArrowRight className="size-3.5" aria-hidden />
-              </Link>
-            </Button>
-          }
-        >
-          <ul className="space-y-3">
-            {teacherPreview.notes.map((note) => (
-              <li
-                key={note.name}
-                className={cn(
-                  "rounded-r-lg border-l-2 bg-muted/35 px-3 py-2.5",
-                  noteTone[note.tone],
-                )}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-foreground">
-                    {note.name}
-                  </p>
-                  <span className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
-                    {noteLabel[note.tone]}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-sm leading-5 text-muted-foreground">
-                  {note.detail}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-      </div>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <SectionCard title="Upcoming classes & exams" description="Schedule and exam data appear when available.">
+              <EmptyState icon={GraduationCap} title="No schedule data yet" description="Timetable and exam scheduling will appear here when the school publishes them." />
+            </SectionCard>
+            <SectionCard title="Pending evaluations" description="Homework and submission reviews.">
+              <EmptyState icon={BookOpen} title="No pending evaluations" description="Submissions awaiting review will appear here." />
+            </SectionCard>
+            <SectionCard title="Notices & announcements" description="School updates." action={<Button variant="ghost" size="sm" asChild><Link href="/dashboard/teacher/notifications">View all</Link></Button>}>
+              {announcements.length === 0 ? <p className="text-sm text-muted-foreground">No announcements yet.</p> : (
+                <ul className="divide-y divide-border">{announcements.slice(0,4).map((a) => (<li key={a.id} className="py-3 first:pt-0 last:pb-0"><p className="text-sm font-medium text-foreground">{a.title}</p><p className="mt-1 text-xs text-muted-foreground line-clamp-2">{a.body}</p></li>))}</ul>
+              )}
+            </SectionCard>
+          </div>
+        </>
+      )}
     </div>
   );
 }
+
+
+

@@ -7,14 +7,11 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { StudentProfileView } from "@/features/students/components/student-profile-view";
 import { getStudentProfile } from "@/features/students/server/queries";
+import { getCurrentTeacherPortalScope, teacherCanAccessStudent } from "@/features/teachers/server/queries";
 import { requireRoleAccess } from "@/lib/auth/guards";
 
-export const metadata: Metadata = {
-  title: "Student profile",
-};
-
+export const metadata: Metadata = { title: "Student profile" };
 export const instant = false;
-
 const BASE_PATH = "/dashboard/teacher/students";
 
 export default async function TeacherStudentProfilePage({
@@ -25,9 +22,13 @@ export default async function TeacherStudentProfilePage({
   await requireRoleAccess("teacher");
 
   const { studentId } = await params;
-  const profile = await getStudentProfile(studentId);
+  const [profile, scope] = await Promise.all([
+    getStudentProfile(studentId),
+    getCurrentTeacherPortalScope(),
+  ]);
 
-  if (!profile) {
+  if (!profile) notFound();
+  if (!scope || !teacherCanAccessStudent(scope, profile.student)) {
     notFound();
   }
 
@@ -38,9 +39,7 @@ export default async function TeacherStudentProfilePage({
         title={`${profile.student.first_name} ${profile.student.last_name}`}
         description={`Admission ${profile.student.admission_number}${
           profile.className
-            ? ` · ${profile.className}${
-                profile.sectionName ? ` · Section ${profile.sectionName}` : ""
-              }`
+            ? ` · ${profile.className}${profile.sectionName ? ` · Section ${profile.sectionName}` : ""}`
             : ""
         }`}
         actions={
