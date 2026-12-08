@@ -15,6 +15,7 @@ import {
   type SignInInput,
 } from "@/features/authentication/schemas/auth";
 import { signIn } from "@/features/authentication/server/actions";
+import { useHydrated } from "@/lib/use-hydrated";
 
 type SignInFormProps = {
   redirectTo: string;
@@ -23,6 +24,7 @@ type SignInFormProps = {
 
 export function SignInForm({ redirectTo, disabled = false }: SignInFormProps) {
   const router = useRouter();
+  const hydrated = useHydrated();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -47,12 +49,12 @@ export function SignInForm({ redirectTo, disabled = false }: SignInFormProps) {
       }
 
       router.push(redirectTo);
-      router.refresh();
     });
   }
 
   return (
     <form
+      method="post"
       onSubmit={handleSubmit(onSubmit)}
       className="space-y-4"
       noValidate
@@ -116,7 +118,7 @@ export function SignInForm({ redirectTo, disabled = false }: SignInFormProps) {
         type="submit"
         size="lg"
         className="h-10 w-full"
-        disabled={disabled || isPending}
+        disabled={disabled || isPending || !hydrated}
       >
         {isPending ? (
           <>

@@ -54,7 +54,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   const params = await searchParams;
   const nextParam =
     typeof params.next === "string" ? params.next : undefined;
-  const redirectTo = safeRedirectPath(nextParam);
+  const redirectTo = safeRedirectPath(nextParam, "/dashboard");
   const hasSupabaseConfig = Boolean(getSupabasePublicConfig());
 
   const supabase = await createClient();

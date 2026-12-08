@@ -1,14 +1,14 @@
 "use server";
 
+import { redirect } from "next/navigation";
+
 import { createClient } from "@/lib/supabase/server";
 import {
   signInSchema,
   type SignInInput,
 } from "@/features/authentication/schemas/auth";
 
-export type SignInResult =
-  | { ok: true }
-  | { ok: false; error: string };
+export type SignInResult = { ok: true } | { ok: false; error: string };
 
 /**
  * Server action for email/password sign-in. Validates again on the server and
@@ -20,7 +20,8 @@ export async function signIn(input: SignInInput): Promise<SignInResult> {
   if (!parsed.success) {
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "Check your details and try again.",
+      error:
+        parsed.error.issues[0]?.message ?? "Check your details and try again.",
     };
   }
 
@@ -46,4 +47,22 @@ export async function signIn(input: SignInInput): Promise<SignInResult> {
   }
 
   return { ok: true };
+}
+
+/**
+ * Ends the Supabase session and clears the auth cookies. The redirect happens
+ * after sign-out so the browser never briefly renders the signed-in shell.
+ */
+export async function signOut(): Promise<void> {
+  const supabase = await createClient();
+
+  if (supabase) {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      console.error("[auth] Sign-out failed", error.code ?? error.message);
+    }
+  }
+
+  redirect("/sign-in");
 }
