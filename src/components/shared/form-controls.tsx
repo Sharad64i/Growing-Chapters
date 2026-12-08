@@ -157,12 +157,16 @@ export function SelectField({
   required,
   className,
   defaultValue,
+  value,
+  onChange,
   options,
   placeholder,
   emptyLabel,
   disabled,
 }: BaseFieldProps & {
   defaultValue?: string | null;
+  value?: string;
+  onChange?: React.ChangeEventHandler<HTMLSelectElement>;
   options: readonly { value: string; label: string }[];
   placeholder?: string;
   emptyLabel?: string;
@@ -183,7 +187,10 @@ export function SelectField({
       <select
         id={id}
         name={name}
-        defaultValue={defaultValue ?? ""}
+        {...(value !== undefined
+          ? { value }
+          : { defaultValue: defaultValue ?? "" })}
+        onChange={onChange}
         required={required}
         disabled={disabled}
         aria-invalid={Boolean(errors?.length)}
