@@ -4,7 +4,7 @@ import { getSupabasePublicConfig, isDemoMode } from "@/lib/env";
 import { updateSession } from "@/lib/supabase/proxy";
 import { DASHBOARD_MODULE_KEYS, DASHBOARD_ROLES } from "@/types/domain";
 
-const PUBLIC_PATHS = ["/sign-in", "/auth", "/access-pending"];
+const PUBLIC_PATHS = ["/sign-in", "/auth", "/access-pending", "/forgot-password", "/reset-password"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some(
