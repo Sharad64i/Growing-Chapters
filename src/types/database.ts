@@ -40,6 +40,20 @@ export type Gender =
   | "non_binary"
   | "other"
   | "prefer_not_to_say";
+export type EnrollmentStatus =
+  | "enrolled"
+  | "promoted"
+  | "repeated"
+  | "completed"
+  | "transferred"
+  | "withdrawn";
+export type StudentDocumentType =
+  | "birth_certificate"
+  | "transfer_certificate"
+  | "identity"
+  | "medical"
+  | "report_card"
+  | "other";
 
 type Table<Row, Insert, Update> = {
   Row: Row;
@@ -185,6 +199,10 @@ export type SubjectRow = Timestamped & {
 export type StudentRow = Timestamped & {
   school_id: string;
   user_id: string | null;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
   admission_number: string;
   admission_date: string;
   date_of_birth: string;
@@ -197,6 +215,30 @@ export type StudentRow = Timestamped & {
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
   deleted_at: string | null;
+};
+
+export type StudentEnrollmentRow = Timestamped & {
+  school_id: string;
+  student_id: string;
+  academic_year_id: string;
+  class_id: string;
+  section_id: string | null;
+  status: EnrollmentStatus;
+  start_date: string | null;
+  end_date: string | null;
+  notes: string | null;
+};
+
+export type StudentDocumentRow = Timestamped & {
+  school_id: string;
+  student_id: string;
+  title: string;
+  document_type: StudentDocumentType;
+  storage_path: string;
+  file_name: string;
+  mime_type: string | null;
+  size_bytes: number | null;
+  uploaded_by: string | null;
 };
 
 export type TeacherRow = Timestamped & {
@@ -261,6 +303,16 @@ export type Database = {
       sections: Table<SectionRow, InsertOf<SectionRow>, Partial<SectionRow>>;
       subjects: Table<SubjectRow, InsertOf<SubjectRow>, Partial<SubjectRow>>;
       students: Table<StudentRow, InsertOf<StudentRow>, Partial<StudentRow>>;
+      student_enrollments: Table<
+        StudentEnrollmentRow,
+        InsertOf<StudentEnrollmentRow>,
+        Partial<StudentEnrollmentRow>
+      >;
+      student_documents: Table<
+        StudentDocumentRow,
+        InsertOf<StudentDocumentRow>,
+        Partial<StudentDocumentRow>
+      >;
       teachers: Table<TeacherRow, InsertOf<TeacherRow>, Partial<TeacherRow>>;
       guardians: Table<GuardianRow, InsertOf<GuardianRow>, Partial<GuardianRow>>;
       student_guardians: Table<

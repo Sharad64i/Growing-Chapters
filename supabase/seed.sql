@@ -29,15 +29,25 @@ on conflict (id) do nothing;
 insert into public.academic_years (
   id, school_id, name, start_date, end_date, status, is_current
 )
-values (
-  '22222222-2222-4222-8222-222222222222',
-  '11111111-1111-4111-8111-111111111111',
-  '2026–27',
-  '2026-08-01',
-  '2027-06-30',
-  'active',
-  true
-)
+values
+  (
+    '22222222-2222-4222-8222-222222222222',
+    '11111111-1111-4111-8111-111111111111',
+    '2026–27',
+    '2026-08-01',
+    '2027-06-30',
+    'active',
+    true
+  ),
+  (
+    '22222222-2222-4222-8222-222222222223',
+    '11111111-1111-4111-8111-111111111111',
+    '2025–26',
+    '2025-08-01',
+    '2026-06-30',
+    'completed',
+    false
+  )
 on conflict (id) do nothing;
 
 insert into public.campuses (
@@ -89,6 +99,21 @@ cross join (values ('A'), ('B'), ('C')) as s(name)
 where c.school_id = '11111111-1111-4111-8111-111111111111'
 on conflict (class_id, academic_year_id, name) do nothing;
 
+insert into public.sections (
+  school_id, class_id, academic_year_id, name, capacity, room
+)
+select
+  c.school_id,
+  c.id,
+  '22222222-2222-4222-8222-222222222223',
+  s.name,
+  30,
+  'Room ' || c.level || s.name
+from public.classes c
+cross join (values ('A'), ('B'), ('C')) as s(name)
+where c.school_id = '11111111-1111-4111-8111-111111111111'
+on conflict (class_id, academic_year_id, name) do nothing;
+
 -- Subjects -------------------------------------------------------------------
 
 insert into public.subjects (id, school_id, code, name, is_elective)
@@ -120,12 +145,17 @@ values (
 on conflict (id) do nothing;
 
 insert into public.students (
-  id, school_id, admission_number, admission_date, date_of_birth, gender,
+  id, school_id, first_name, last_name, email, phone,
+  admission_number, admission_date, date_of_birth, gender,
   class_id, section_id, status, emergency_contact_name, emergency_contact_phone
 )
 select
   '70000000-0000-4000-8000-000000000001',
   '11111111-1111-4111-8111-111111111111',
+  'Maya',
+  'Sharma',
+  'maya.sharma@example.com',
+  '+91 98450 11001',
   'NIS-2026-0101',
   '2026-08-01',
   '2013-04-12',
@@ -145,12 +175,17 @@ where c.school_id = '11111111-1111-4111-8111-111111111111'
 on conflict (id) do nothing;
 
 insert into public.students (
-  id, school_id, admission_number, admission_date, date_of_birth, gender,
+  id, school_id, first_name, last_name, email, phone,
+  admission_number, admission_date, date_of_birth, gender,
   class_id, section_id, status, emergency_contact_name, emergency_contact_phone
 )
 select
   '70000000-0000-4000-8000-000000000002',
   '11111111-1111-4111-8111-111111111111',
+  'Arjun',
+  'Patel',
+  'arjun.patel@example.com',
+  '+91 98450 11002',
   'NIS-2026-0102',
   '2026-08-01',
   '2014-01-23',
@@ -170,12 +205,17 @@ where c.school_id = '11111111-1111-4111-8111-111111111111'
 on conflict (id) do nothing;
 
 insert into public.students (
-  id, school_id, admission_number, admission_date, date_of_birth, gender,
+  id, school_id, first_name, last_name, email, phone,
+  admission_number, admission_date, date_of_birth, gender,
   class_id, section_id, status, emergency_contact_name, emergency_contact_phone
 )
 select
   '70000000-0000-4000-8000-000000000003',
   '11111111-1111-4111-8111-111111111111',
+  'Sofia',
+  'Reyes',
+  'sofia.reyes@example.com',
+  '+91 98450 11003',
   'NIS-2026-0103',
   '2026-08-01',
   '2010-09-05',
@@ -193,6 +233,54 @@ join public.sections s
 where c.school_id = '11111111-1111-4111-8111-111111111111'
   and c.level = 11
 on conflict (id) do nothing;
+
+-- Academic history -----------------------------------------------------------
+
+insert into public.student_enrollments (
+  school_id, student_id, academic_year_id, class_id, section_id, status,
+  start_date, notes
+)
+select
+  s.school_id,
+  s.id,
+  '22222222-2222-4222-8222-222222222222',
+  s.class_id,
+  s.section_id,
+  'enrolled',
+  s.admission_date,
+  'Current placement'
+from public.students s
+where s.school_id = '11111111-1111-4111-8111-111111111111'
+  and s.class_id is not null
+on conflict (student_id, academic_year_id) do nothing;
+
+insert into public.student_enrollments (
+  school_id, student_id, academic_year_id, class_id, section_id, status,
+  start_date, end_date, notes
+)
+select
+  s.school_id,
+  s.id,
+  '22222222-2222-4222-8222-222222222223',
+  previous.id,
+  previous_section.id,
+  'promoted',
+  '2025-08-01',
+  '2026-06-30',
+  'Completed 2025–26'
+from public.students s
+join public.classes current_class on current_class.id = s.class_id
+join public.classes previous
+  on previous.school_id = s.school_id
+ and previous.level = current_class.level - 1
+join public.sections current_section on current_section.id = s.section_id
+join public.sections previous_section
+  on previous_section.class_id = previous.id
+ and previous_section.academic_year_id = '22222222-2222-4222-8222-222222222223'
+ and previous_section.name = current_section.name
+where s.school_id = '11111111-1111-4111-8111-111111111111'
+  and s.class_id is not null
+on conflict (student_id, academic_year_id) do nothing;
 
 insert into public.guardians (
   id, school_id, first_name, last_name, email, phone
