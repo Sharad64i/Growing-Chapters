@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { isDemoMode } from "@/lib/env";
 import { getAuthContext, type AuthContext, type AuthSchool } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
 import type { DashboardRole } from "@/types/domain";
 
 export const ACCESS_PENDING_PATH = "/access-pending";
@@ -45,6 +46,7 @@ export async function requireRoleAccess(
   }
 
   if (context.dashboardRoles.includes(role)) {
+    await assertRoleRecordActive(context, role);
     return context;
   }
 
@@ -76,6 +78,37 @@ export async function requireSchoolMembership(): Promise<SchoolContext> {
   }
 
   return { ...context, school: context.school };
+}
+
+async function assertRoleRecordActive(context: AuthContext, role: DashboardRole) {
+  if (!context.school) return;
+  const supabase = await createClient();
+  if (!supabase) return;
+  const userId = context.user.id;
+  const schoolId = context.school.id;
+
+  if (role === "teacher") {
+    const { data } = await supabase
+      .from("teachers")
+      .select("status")
+      .eq("school_id", schoolId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (data?.status === "inactive") redirect(ACCESS_PENDING_PATH);
+  }
+
+  if (role === "student") {
+    const { data } = await supabase
+      .from("students")
+      .select("status")
+      .eq("school_id", schoolId)
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (data?.status === "suspended" || data?.status === "withdrawn") redirect(ACCESS_PENDING_PATH);
+  }
+
+  // Parents/guardians: no status field on guardian record; access is controlled by link + role.
 }
 
 /**
