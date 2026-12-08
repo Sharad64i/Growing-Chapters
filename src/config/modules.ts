@@ -1,13 +1,17 @@
 import { administrationModule } from "@/features/administration/module";
 import { academicsModule } from "@/features/academics/module";
 import { analyticsModule } from "@/features/analytics/module";
+import { announcementsModule } from "@/features/announcements/module";
 import { assignmentsModule } from "@/features/assignments/module";
 import { authenticationModule } from "@/features/authentication/module";
 import { careerModule } from "@/features/career/module";
+import { childrenModule } from "@/features/children/module";
 import { examinationsModule } from "@/features/examinations/module";
 import { learningModule } from "@/features/learning/module";
+import { messagesModule } from "@/features/messages/module";
 import { notificationsModule } from "@/features/notifications/module";
 import { parentsModule } from "@/features/parents/module";
+import { profileModule } from "@/features/profile/module";
 import { safetyModule } from "@/features/safety/module";
 import { schoolModule } from "@/features/school/module";
 import { studentsModule } from "@/features/students/module";
@@ -36,6 +40,10 @@ export const domainModules: readonly DomainModule[] = [
   wellbeingModule,
   safetyModule,
   notificationsModule,
+  messagesModule,
+  announcementsModule,
+  profileModule,
+  childrenModule,
   administrationModule,
 ];
 
