@@ -4,6 +4,8 @@ This is a 30-day build plan for a pitch-ready student journey platform. It is se
 
 The Day 1 foundation is complete. Everything below is the path from a labelled preview to a real, tenant-safe product.
 
+> Status tracking: see [`docs/PROGRESS.md`](./PROGRESS.md) for the current implemented/partial/pending state and latest verification results.
+
 ---
 
 ## Day 1 — delivered
