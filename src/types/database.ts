@@ -244,11 +244,30 @@ export type StudentDocumentRow = Timestamped & {
 export type TeacherRow = Timestamped & {
   school_id: string;
   user_id: string | null;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
   employee_number: string;
   joined_on: string;
   qualification: string | null;
   specialization: string | null;
   status: TeacherStatus;
+};
+
+export type TeacherSubjectAssignmentRow = Timestamped & {
+  school_id: string;
+  teacher_id: string;
+  subject_id: string;
+  academic_year_id: string;
+};
+
+export type TeacherClassAssignmentRow = Timestamped & {
+  school_id: string;
+  teacher_id: string;
+  class_id: string;
+  section_id: string | null;
+  academic_year_id: string;
 };
 
 export type GuardianRow = Timestamped & {
@@ -314,6 +333,16 @@ export type Database = {
         Partial<StudentDocumentRow>
       >;
       teachers: Table<TeacherRow, InsertOf<TeacherRow>, Partial<TeacherRow>>;
+      teacher_subject_assignments: Table<
+        TeacherSubjectAssignmentRow,
+        InsertOf<TeacherSubjectAssignmentRow>,
+        Partial<TeacherSubjectAssignmentRow>
+      >;
+      teacher_class_assignments: Table<
+        TeacherClassAssignmentRow,
+        InsertOf<TeacherClassAssignmentRow>,
+        Partial<TeacherClassAssignmentRow>
+      >;
       guardians: Table<GuardianRow, InsertOf<GuardianRow>, Partial<GuardianRow>>;
       student_guardians: Table<
         StudentGuardianRow,

@@ -12,6 +12,7 @@ export type Permission =
   | "students.manage"
   | "students.documents"
   | "teachers.read"
+  | "teachers.manage"
   | "roles.manage";
 
 const rolePermissions: Record<DashboardRole, readonly Permission[]> = {
@@ -22,9 +23,10 @@ const rolePermissions: Record<DashboardRole, readonly Permission[]> = {
     "students.manage",
     "students.documents",
     "teachers.read",
+    "teachers.manage",
     "roles.manage",
   ],
-  teacher: ["students.read"],
+  teacher: ["students.read", "teachers.read"],
   student: [],
   parent: [],
 };
