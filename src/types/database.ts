@@ -54,9 +54,23 @@ type Timestamped = {
   updated_at: string;
 };
 
-type InsertOf<Row extends Timestamped> = Omit<
+type WithoutTimestamps<Row extends Timestamped> = Omit<
   Row,
   "id" | "created_at" | "updated_at"
+>;
+
+/**
+ * Nullable columns may be omitted on insert; Postgres will store null. Making
+ * them optional matches how PostgREST treats a missing property.
+ */
+type NullableOptional<Row> = {
+  [K in keyof Row as null extends Row[K] ? never : K]: Row[K];
+} & {
+  [K in keyof Row as null extends Row[K] ? K : never]?: Row[K];
+};
+
+type InsertOf<Row extends Timestamped> = NullableOptional<
+  WithoutTimestamps<Row>
 > & {
   id?: string;
   created_at?: string;
