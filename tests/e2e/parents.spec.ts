@@ -22,8 +22,8 @@ test.describe("parent portal", () => {
     await page.getByRole("link", { name: "Open" }).first().click();
     await expect(page).toHaveURL(/\/dashboard\/parent\/children\/.+/);
     await expect(page.getByRole("heading", { name: "Maya Sharma" })).toBeVisible();
-    await expect(page.getByText("Attendance", { exact: true })).toBeVisible();
     await expect(page.getByText("Examination results & marks")).toBeVisible();
+    await expect(page.getByText("Teacher feedback & reports")).toBeVisible();
   });
 
   test("parent cannot access an unlinked child record", async ({ page }) => {
@@ -31,7 +31,7 @@ test.describe("parent portal", () => {
 
     // Arjun Patel's seeded ID - not linked to Priya Sharma.
     await page.goto("/dashboard/parent/children/70000000-0000-4000-8000-000000000002");
-    await expect(page.getByRole("heading", { name: "This page could not be found." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This page does not exist" })).toBeVisible();
   });
 
   test("administrator can manage guardian records", async ({ page }) => {
