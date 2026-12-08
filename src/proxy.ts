@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { isDemoMode } from "@/lib/env";
+import { getSupabasePublicConfig, isDemoMode } from "@/lib/env";
 import { updateSession } from "@/lib/supabase/proxy";
 import { DASHBOARD_MODULE_KEYS, DASHBOARD_ROLES } from "@/types/domain";
 
-const PUBLIC_PATHS = ["/sign-in", "/auth"];
+const PUBLIC_PATHS = ["/sign-in", "/auth", "/access-pending"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some(
@@ -31,39 +31,58 @@ function rewriteNotFound(request: NextRequest) {
 }
 
 /**
- * Next.js 16 Proxy (formerly middleware). Preview mode intentionally leaves
- * the UI open; production deployments must set NEXT_PUBLIC_DEMO_MODE=false so
- * every application route requires an authenticated Supabase session.
+ * Next.js 16 Proxy (formerly middleware).
+ *
+ * Responsibilities:
+ *  1. Reject unknown dashboard role/module pairs before streaming begins.
+ *  2. Refresh the Supabase session cookie on every request.
+ *  3. Redirect anonymous visitors away from protected routes.
+ *
+ * Role authorisation is enforced again in the route guards and by RLS. The
+ * proxy only answers "is there a session?", which keeps it fast and avoids a
+ * database round-trip on every asset request.
  */
 export async function proxy(request: NextRequest) {
-  if (isPublicPath(request.nextUrl.pathname)) {
-    return NextResponse.next();
-  }
+  const { pathname, search } = request.nextUrl;
 
-  const segments = request.nextUrl.pathname.split("/").filter(Boolean);
+  if (pathname.startsWith("/dashboard")) {
+    const segments = pathname.split("/").filter(Boolean);
 
-  if (segments[0] === "dashboard" && segments.length >= 3) {
-    const [, role, moduleKey] = segments;
+    if (segments.length >= 3) {
+      const [, role, moduleKey] = segments;
 
-    if (!isDashboardRole(role) || !isDashboardModule(moduleKey)) {
+      if (!isDashboardRole(role) || !isDashboardModule(moduleKey)) {
+        return rewriteNotFound(request);
+      }
+    }
+
+    if (segments.length === 2 && !isDashboardRole(segments[1])) {
       return rewriteNotFound(request);
     }
   }
 
-  if (isDemoMode) {
+  const supabaseConfigured = Boolean(getSupabasePublicConfig());
+
+  // Preview mode with no database: nothing to protect and nothing to refresh.
+  if (!supabaseConfigured && isDemoMode) {
     return NextResponse.next();
   }
 
   const { response, user } = await updateSession(request);
 
+  if (isPublicPath(pathname)) {
+    return response;
+  }
+
+  if (isDemoMode) {
+    return response;
+  }
+
   if (!user) {
     const signInUrl = request.nextUrl.clone();
     signInUrl.pathname = "/sign-in";
     signInUrl.search = "";
-    signInUrl.searchParams.set(
-      "next",
-      `${request.nextUrl.pathname}${request.nextUrl.search}`,
-    );
+    signInUrl.searchParams.set("next", `${pathname}${search}`);
 
     return NextResponse.redirect(signInUrl);
   }

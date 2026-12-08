@@ -4,35 +4,51 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { SidebarContent } from "@/components/layout/app-sidebar";
 import { Topbar } from "@/components/layout/topbar";
+import type { AppShellProps } from "@/components/layout/types";
 import { dashboardRoles, getNavHref, roleConfigs } from "@/config/navigation";
 import type { DashboardRole } from "@/types/domain";
 
-type AppShellProps = {
-  children: React.ReactNode;
-  previewMode: boolean;
-};
-
-export function AppShell({ children, previewMode }: AppShellProps) {
-  const pathname = usePathname();
-  const router = useRouter();
-
-  const role =
+function readRoleFromPathname(pathname: string): DashboardRole | null {
+  return (
     dashboardRoles.find(
       (candidate) =>
         pathname === `/dashboard/${candidate}` ||
         pathname.startsWith(`/dashboard/${candidate}/`),
-    ) ?? "administrator";
+    ) ?? null
+  );
+}
 
+/**
+ * The most specific navigation item wins, so `/students/new` is labelled
+ * "Students" rather than falling back to the dashboard title.
+ */
+function readPageLabel(pathname: string, role: DashboardRole): string {
   const config = roleConfigs[role];
-  const navItems = config.navigation.flatMap((group) => group.items);
-  const pageLabel =
-    navItems.find((item) => {
-      const href = getNavHref(role, item.href);
-      return (
-        pathname === href ||
-        (pathname.startsWith(`${href}/`) && !href.startsWith("/dashboard"))
-      );
-    })?.label ?? "Dashboard";
+  const items = config.navigation.flatMap((group) => group.items);
+
+  const candidates = items
+    .map((item) => ({ label: item.label, href: getNavHref(role, item.href) }))
+    .filter(
+      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+    )
+    .sort((a, b) => b.href.length - a.href.length);
+
+  return candidates[0]?.label ?? "Dashboard";
+}
+
+export function AppShell({
+  children,
+  previewMode,
+  identity,
+  availableRoles,
+  schoolName,
+  contextLabel,
+}: AppShellProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const role = readRoleFromPathname(pathname) ?? "administrator";
+  const pageLabel = readPageLabel(pathname, role);
 
   function handleRoleChange(nextRole: DashboardRole) {
     router.push(roleConfigs[nextRole].homeHref);
@@ -48,7 +64,11 @@ export function AppShell({ children, previewMode }: AppShellProps) {
       </a>
 
       <aside className="sticky top-0 hidden h-svh w-[272px] shrink-0 border-r border-sidebar-border lg:block">
-        <SidebarContent role={role} />
+        <SidebarContent
+          role={role}
+          identity={identity}
+          previewMode={previewMode}
+        />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -56,6 +76,10 @@ export function AppShell({ children, previewMode }: AppShellProps) {
           role={role}
           pageLabel={pageLabel}
           previewMode={previewMode}
+          identity={identity}
+          availableRoles={availableRoles}
+          schoolName={schoolName}
+          contextLabel={contextLabel}
           onRoleChange={handleRoleChange}
         />
         <main
@@ -67,7 +91,9 @@ export function AppShell({ children, previewMode }: AppShellProps) {
         <footer className="border-t border-border px-4 py-4 sm:px-6 lg:px-8">
           <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-1 text-[11px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <p>Next Chapter · Student journey platform</p>
-            <p>Preview build · sample data only</p>
+            <p>
+              {previewMode ? "Preview build · sample data only" : schoolName}
+            </p>
           </div>
         </footer>
       </div>

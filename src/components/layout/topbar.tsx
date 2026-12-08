@@ -7,11 +7,13 @@ import {
   Check,
   ChevronDown,
   GraduationCap,
+  LogOut,
   Menu,
   UserRound,
 } from "lucide-react";
 
 import { SidebarContent } from "@/components/layout/app-sidebar";
+import type { ShellIdentity } from "@/components/layout/types";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,19 +34,18 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import {
-  dashboardRoles,
-  getNavHref,
-  roleConfigs,
-  roleLabels,
-} from "@/config/navigation";
-import { previewSchool } from "@/features/dashboard/data/preview";
+import { getNavHref, roleConfigs, roleLabels } from "@/config/navigation";
+import { signOut } from "@/features/authentication/server/actions";
 import type { DashboardRole } from "@/types/domain";
 
 type TopbarProps = {
   role: DashboardRole;
   pageLabel: string;
   previewMode: boolean;
+  identity: ShellIdentity;
+  availableRoles: readonly DashboardRole[];
+  schoolName: string;
+  contextLabel: string;
   onRoleChange: (role: DashboardRole) => void;
 };
 
@@ -52,10 +53,21 @@ export function Topbar({
   role,
   pageLabel,
   previewMode,
+  identity,
+  availableRoles,
+  schoolName,
+  contextLabel,
   onRoleChange,
 }: TopbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const config = roleConfigs[role];
+
+  const displayName = identity.isPreview ? config.previewUser.name : identity.name;
+  const displayTitle = identity.isPreview
+    ? config.previewUser.title
+    : config.label;
+
+  const canSwitchRole = availableRoles.length > 1;
 
   return (
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
@@ -81,7 +93,12 @@ export function Topbar({
               Main navigation for the selected role.
             </SheetDescription>
           </SheetHeader>
-          <SidebarContent role={role} onNavigate={() => setMobileOpen(false)} />
+          <SidebarContent
+            role={role}
+            identity={identity}
+            previewMode={previewMode}
+            onNavigate={() => setMobileOpen(false)}
+          />
         </SheetContent>
       </Sheet>
 
@@ -91,18 +108,19 @@ export function Topbar({
             href={config.homeHref}
             className="truncate text-sm font-medium text-foreground hover:underline hover:underline-offset-4"
           >
-            {previewSchool.name}
+            {schoolName}
           </Link>
-          <Badge
-            variant="outline"
-            className="hidden shrink-0 border-warning/30 bg-warning/10 text-[10px] font-medium text-warning-foreground sm:inline-flex"
-          >
-            Preview
-          </Badge>
+          {previewMode ? (
+            <Badge
+              variant="outline"
+              className="hidden shrink-0 border-warning/30 bg-warning/10 text-[10px] font-medium text-warning-foreground sm:inline-flex"
+            >
+              Preview
+            </Badge>
+          ) : null}
         </div>
         <p className="truncate text-xs text-muted-foreground">
-          {previewSchool.academicYear} · {previewSchool.term} ·{" "}
-          {previewSchool.campus}
+          {contextLabel}
           <span className="hidden sm:inline"> · {pageLabel}</span>
         </p>
       </div>
@@ -118,10 +136,12 @@ export function Topbar({
             >
               <Link
                 href={getNavHref(role, "/notifications")}
-                aria-label="Notifications (4 unread preview notifications)"
+                aria-label="Notifications"
               >
                 <Bell className="size-4.5" aria-hidden />
-                <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-warning ring-2 ring-background" />
+                {previewMode ? (
+                  <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-warning ring-2 ring-background" />
+                ) : null}
               </Link>
             </Button>
           </TooltipTrigger>
@@ -135,9 +155,12 @@ export function Topbar({
               className="h-10 gap-2 px-1.5 sm:pr-2.5"
               aria-label="Open profile menu"
             >
-              <UserAvatar name={config.previewUser.name} />
+              <UserAvatar
+                name={displayName}
+                src={identity.isPreview ? undefined : identity.avatarUrl}
+              />
               <span className="hidden max-w-32 truncate text-left text-xs font-medium sm:block">
-                {config.previewUser.name}
+                {displayName}
               </span>
               <ChevronDown
                 className="hidden size-3.5 text-muted-foreground sm:block"
@@ -148,25 +171,31 @@ export function Topbar({
           <DropdownMenuContent align="end" className="w-72">
             <DropdownMenuLabel className="px-2 py-2">
               <span className="flex items-center gap-2">
-                <UserAvatar name={config.previewUser.name} size="sm" />
+                <UserAvatar
+                  name={displayName}
+                  src={identity.isPreview ? undefined : identity.avatarUrl}
+                  size="sm"
+                />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium">
-                    {config.previewUser.name}
+                    {displayName}
                   </span>
                   <span className="block truncate text-xs font-normal text-muted-foreground">
-                    {config.previewUser.title} · Preview profile
+                    {identity.isPreview
+                      ? `${displayTitle} · Preview profile`
+                      : identity.email || displayTitle}
                   </span>
                 </span>
               </span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
 
-            {previewMode ? (
+            {canSwitchRole ? (
               <>
                 <DropdownMenuLabel className="text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase">
-                  Preview as
+                  {previewMode ? "Preview as" : "Switch workspace"}
                 </DropdownMenuLabel>
-                {dashboardRoles.map((dashboardRole) => (
+                {availableRoles.map((dashboardRole) => (
                   <DropdownMenuItem
                     key={dashboardRole}
                     onSelect={() => onRoleChange(dashboardRole)}
@@ -191,15 +220,28 @@ export function Topbar({
               </>
             ) : null}
 
-            <DropdownMenuItem asChild>
-              <Link href="/sign-in" className="gap-2 py-1.5">
-                <UserRound className="size-4" aria-hidden />
-                Sign in / switch account
-              </Link>
-            </DropdownMenuItem>
-            <div className="px-2 py-1.5 text-[11px] leading-4 text-muted-foreground">
-              Preview profile · sample data only.
-            </div>
+            {identity.isPreview ? (
+              <>
+                <DropdownMenuItem asChild>
+                  <Link href="/sign-in" className="gap-2 py-1.5">
+                    <UserRound className="size-4" aria-hidden />
+                    Sign in / switch account
+                  </Link>
+                </DropdownMenuItem>
+                <div className="px-2 py-1.5 text-[11px] leading-4 text-muted-foreground">
+                  Preview profile · sample data only.
+                </div>
+              </>
+            ) : (
+              <form action={signOut}>
+                <DropdownMenuItem asChild>
+                  <button type="submit" className="w-full cursor-pointer gap-2 py-1.5">
+                    <LogOut className="size-4" aria-hidden />
+                    Sign out
+                  </button>
+                </DropdownMenuItem>
+              </form>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

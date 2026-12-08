@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { GraduationCap, ShieldCheck } from "lucide-react";
 
+import type { ShellIdentity } from "@/components/layout/types";
 import { getNavHref, roleConfigs } from "@/config/navigation";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { cn } from "cn";
@@ -19,12 +20,24 @@ function isItemActive(pathname: string, href: string) {
 
 type SidebarContentProps = {
   role: DashboardRole;
+  identity: ShellIdentity;
+  previewMode: boolean;
   onNavigate?: () => void;
 };
 
-export function SidebarContent({ role, onNavigate }: SidebarContentProps) {
+export function SidebarContent({
+  role,
+  identity,
+  previewMode,
+  onNavigate,
+}: SidebarContentProps) {
   const pathname = usePathname();
   const config = roleConfigs[role];
+
+  const displayName = identity.isPreview ? config.previewUser.name : identity.name;
+  const displayTitle = identity.isPreview
+    ? config.previewUser.title
+    : config.label;
 
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
@@ -111,18 +124,24 @@ export function SidebarContent({ role, onNavigate }: SidebarContentProps) {
       </nav>
 
       <div className="shrink-0 border-t border-sidebar-border p-3">
-        <div className="mb-2 flex items-center gap-1.5 rounded-md bg-sidebar-accent/40 px-2.5 py-2 text-[11px] text-sidebar-foreground/60">
-          <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
-          <span>Preview environment · sample data</span>
-        </div>
+        {previewMode ? (
+          <div className="mb-2 flex items-center gap-1.5 rounded-md bg-sidebar-accent/40 px-2.5 py-2 text-[11px] text-sidebar-foreground/60">
+            <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
+            <span>Preview environment · sample data</span>
+          </div>
+        ) : null}
         <div className="flex items-center gap-2.5 rounded-md px-1 py-1.5">
-          <UserAvatar name={config.previewUser.name} size="sm" />
+          <UserAvatar
+            name={displayName}
+            src={identity.isPreview ? undefined : identity.avatarUrl}
+            size="sm"
+          />
           <div className="min-w-0">
             <p className="truncate text-xs font-medium text-sidebar-foreground">
-              {config.previewUser.name}
+              {displayName}
             </p>
             <p className="truncate text-[11px] text-sidebar-foreground/50">
-              {config.previewUser.title}
+              {displayTitle}
             </p>
           </div>
         </div>
