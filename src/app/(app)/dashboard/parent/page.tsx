@@ -1,254 +1,104 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  ArrowRight,
-  CalendarCheck,
-  ClipboardCheck,
-  MessageSquare,
-  Target,
-  TrendingUp,
-} from "lucide-react";
+import { ArrowRight, Bell, CalendarCheck, GraduationCap, MessageSquare, UserRound } from "lucide-react";
 
-import { AttendanceBar } from "@/components/shared/charts";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
-import { PreviewNotice } from "@/components/shared/preview-notice";
 import { SectionCard } from "@/components/shared/section-card";
-import { StatGrid } from "@/features/dashboard/components/stat-grid";
-import { parentPreview } from "@/features/dashboard/data/preview";
-import { StatusBadge } from "@/components/shared/status-badge";
-import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getParentPortalContext, listAnnouncements, listMessagesForGuardian } from "@/features/parents/server/queries";
 import { requireRoleAccess } from "@/lib/auth/guards";
-import { cn } from "cn";
 
-export const metadata: Metadata = {
-  title: "Parent dashboard",
-};
-
+export const metadata: Metadata = { title: "Parent dashboard" };
 export const instant = false;
-
-const eventDot = {
-  positive: "bg-success",
-  warning: "bg-warning",
-  critical: "bg-destructive",
-  info: "bg-info",
-  neutral: "bg-border",
-} as const;
 
 export default async function ParentDashboardPage() {
   await requireRoleAccess("parent");
+  const [portal, announcements, messages] = await Promise.all([
+    getParentPortalContext(),
+    listAnnouncements(),
+    listMessagesForGuardian(),
+  ]);
 
-  const { child, attendance } = parentPreview;
-  const attendanceRate = Math.round((attendance.present / attendance.total) * 100);
+  if (!portal) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow="Family overview" title="Parent portal" description="Your account is signed in, but no guardian profile is linked yet." />
+        <SectionCard title="Awaiting setup" description="A school administrator needs to link your account to a guardian record.">
+          <p className="text-sm text-muted-foreground">Once linked, you’ll be able to see your child’s attendance, assignments, results, feedback, and school announcements here.</p>
+        </SectionCard>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <PreviewNotice />
+      <PageHeader eyebrow="Family overview" title={`Welcome, ${portal.guardian.first_name}`} description="See your linked children, school updates, and messages." actions={<Button variant="outline" size="lg" asChild><Link href="/dashboard/parent/messages">Messages <ArrowRight className="size-3.5" aria-hidden /></Link></Button>} />
 
-      <PageHeader
-        eyebrow="Family overview · Term 2, Week 6"
-        title="Welcome, Priya"
-        description="Maya's progress, attendance and the latest feedback from her teachers."
-        actions={
-          <>
-            <Button variant="outline" size="lg" asChild>
-              <Link href="/dashboard/parent/notifications">
-                School messages
-                <ArrowRight className="size-3.5" aria-hidden />
-              </Link>
-            </Button>
-            <Button size="lg" asChild>
-              <Link href="/dashboard/parent/analytics">
-                Progress report
-                <ArrowRight className="size-3.5" aria-hidden />
-              </Link>
-            </Button>
-          </>
-        }
-      />
-
-      <StatGrid
-        stats={parentPreview.stats}
-        icons={[CalendarCheck, ClipboardCheck, TrendingUp, MessageSquare]}
-      />
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <SectionCard
-          title="Maya at a glance"
-          description="Class 8 · Section B"
-          action={<Badge variant="secondary">Orion house</Badge>}
-        >
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <UserAvatar name={child.name} size="lg" />
-              <div className="min-w-0">
-                <p className="font-heading text-base font-semibold text-foreground">
-                  {child.name}
-                </p>
-                <p className="text-sm text-muted-foreground">{child.className}</p>
-                <p className="text-xs text-muted-foreground">
-                  Tutor: {child.tutor}
-                </p>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <p className="text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase">
-                Strengths
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {child.strengths.map((strength) => (
-                  <Badge key={strength} variant="outline" className="font-normal">
-                    {strength}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-            <div className="flex gap-2 rounded-lg bg-muted/50 p-3">
-              <Target className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-              <div>
-                <p className="text-xs font-medium text-foreground">
-                  Current focus
-                </p>
-                <p className="text-xs leading-5 text-muted-foreground">
-                  {child.focus}
-                </p>
-              </div>
-            </div>
-          </div>
-        </SectionCard>
-
-        <SectionCard
-          title="Attendance"
-          description="This term"
-          action={
-            <StatusBadge tone={attendanceRate >= 95 ? "positive" : "warning"}>
-              {attendanceRate}% present
-            </StatusBadge>
-          }
-        >
-          <AttendanceBar
-            present={attendance.present}
-            absent={attendance.absent}
-            late={attendance.late}
-            total={attendance.total}
-          />
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">
-            Attendance is above the school expectation of 95%. One late arrival
-            was recorded on 18 November.
-          </p>
-        </SectionCard>
-
-        <SectionCard
-          title="Upcoming"
-          description="Dates for your diary"
-          action={
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/dashboard/parent/academics">Calendar</Link>
-            </Button>
-          }
-        >
-          <ul className="divide-y divide-border">
-            {parentPreview.events.map((event) => (
-              <li key={event.title} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                <span
-                  className={cn(
-                    "mt-1.5 size-2 shrink-0 rounded-full",
-                    eventDot[event.tone ?? "neutral"],
-                  )}
-                  aria-hidden
-                />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">
-                    {event.title}
-                  </p>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {event.date}
-                  </p>
-                  <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                    {event.detail}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <SectionCard
-          className="lg:col-span-2"
-          title="Teacher feedback"
-          description="Recent comments from Maya's teachers"
-          action={
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/dashboard/parent/examinations">All reports</Link>
-            </Button>
-          }
-        >
-          <ul className="space-y-4">
-            {parentPreview.feedback.map((feedback) => (
-              <li
-                key={feedback.author}
-                className="rounded-lg border border-border p-4"
-              >
-                <p className="text-sm leading-6 text-foreground">
-                  “{feedback.quote}”
-                </p>
-                <div className="mt-3 flex items-center gap-2.5">
-                  <UserAvatar name={feedback.author} size="sm" />
+      <SectionCard title="Your children" description="Only students linked to your guardian account are shown.">
+        {portal.linkedStudents.length === 0 ? (
+          <EmptyState icon={UserRound} title="No linked students" description="Ask the school administrator to link your guardian account to your child." />
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {portal.linkedStudents.map((student) => (
+              <div key={student.id} className="rounded-lg border border-border p-4">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-medium text-foreground">
-                      {feedback.author}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {feedback.role} · {feedback.date}
-                    </p>
+                    <p className="font-heading text-base font-semibold text-foreground">{student.first_name} {student.last_name}</p>
+                    <p className="text-sm text-muted-foreground">{student.className ?? "Class not assigned"}{student.sectionName ? ` · Section ${student.sectionName}` : ""}</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5"><Badge variant="outline">{student.relationship}</Badge>{student.isPrimary ? <Badge>Primary</Badge> : null}</div>
                   </div>
+                  <Button size="sm" asChild><Link href={`/dashboard/parent/children/${student.id}`}>Open</Link></Button>
                 </div>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
+        )}
+      </SectionCard>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <SectionCard title="School announcements" description="Updates from your school" action={<Button variant="ghost" size="sm" asChild><Link href="/dashboard/parent/announcements">View all</Link></Button>}>
+          {announcements.length === 0 ? <p className="text-sm text-muted-foreground">No announcements yet.</p> : (
+            <ul className="divide-y divide-border">
+              {announcements.slice(0, 4).map((a) => (
+                <li key={a.id} className="py-3 first:pt-0 last:pb-0">
+                  <p className="text-sm font-medium text-foreground">{a.title}</p>
+                  <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{a.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </SectionCard>
 
-        <SectionCard
-          title="Messages"
-          description="2 unread from school"
-          action={
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/dashboard/parent/notifications">Open inbox</Link>
-            </Button>
-          }
-        >
-          <ul className="divide-y divide-border">
-            {parentPreview.messages.map((message) => (
-              <li key={message.subject} className="py-3 first:pt-0 last:pb-0">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      {message.unread ? (
-                        <span
-                          className="size-1.5 shrink-0 rounded-full bg-primary"
-                          aria-label="Unread"
-                        />
-                      ) : null}
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {message.subject}
-                      </p>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {message.from} · {message.time}
-                    </p>
-                    <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
-                      {message.preview}
-                    </p>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+        <SectionCard title="Recent messages" description="Communication from school" action={<Button variant="ghost" size="sm" asChild><Link href="/dashboard/parent/messages">Open inbox</Link></Button>}>
+          {messages.length === 0 ? <p className="text-sm text-muted-foreground">No messages yet.</p> : (
+            <ul className="divide-y divide-border">
+              {messages.slice(0, 4).map((m) => (
+                <li key={m.id} className="py-3 first:pt-0 last:pb-0">
+                  <p className="text-sm font-medium text-foreground">{m.subject}</p>
+                  <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{m.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </SectionCard>
       </div>
+
+      <SectionCard title="Quick links" description="Information available for your linked children.">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { href: "/dashboard/parent/announcements", label: "Announcements", icon: Bell },
+            { href: "/dashboard/parent/messages", label: "Messages", icon: MessageSquare },
+            { href: "/dashboard/parent/academics", label: "Attendance & schedule", icon: CalendarCheck },
+            { href: "/dashboard/parent/examinations", label: "Results & reports", icon: GraduationCap },
+          ].map((item) => (
+            <Link key={item.href} href={item.href} className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm font-medium hover:bg-muted/40">
+              <item.icon className="size-4 text-primary" aria-hidden /> {item.label}
+            </Link>
+          ))}
+        </div>
+      </SectionCard>
     </div>
   );
 }
