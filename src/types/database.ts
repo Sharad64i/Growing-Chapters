@@ -271,6 +271,71 @@ export type StudentGuardianRow = Timestamped & {
   is_emergency_contact: boolean;
 };
 
+export type StudentAssignmentRow = Timestamped & {
+  school_id: string;
+  student_id: string | null;
+  class_id: string | null;
+  title: string;
+  subject_name: string | null;
+  description: string | null;
+  due_date: string | null;
+  status: "assigned" | "submitted" | "reviewed" | "overdue";
+  created_by: string | null;
+};
+
+export type ParentMessageRow = Timestamped & {
+  school_id: string;
+  student_id: string | null;
+  guardian_id: string | null;
+  sender_user_id: string | null;
+  sender_role: "school" | "teacher" | "parent" | "administrator";
+  subject: string;
+  body: string;
+};
+
+export type SchoolAnnouncementRow = Timestamped & {
+  school_id: string;
+  title: string;
+  body: string;
+  audience: "all" | "parents" | "students" | "staff";
+  published_at: string;
+  created_by: string | null;
+};
+
+export type StudentAttendanceRow = Timestamped & {
+  school_id: string;
+  student_id: string;
+  attendance_date: string;
+  status: "present" | "absent" | "late" | "excused";
+  note: string | null;
+  recorded_by: string | null;
+};
+
+export type StudentResultRow = Timestamped & {
+  school_id: string;
+  student_id: string;
+  academic_year_id: string | null;
+  subject_name: string;
+  term: string | null;
+  assessment_name: string;
+  score: number | null;
+  max_score: number | null;
+  grade: string | null;
+  remarks: string | null;
+  recorded_by: string | null;
+};
+
+export type StudentFeedbackRow = Timestamped & {
+  school_id: string;
+  student_id: string;
+  teacher_name: string | null;
+  category: "general" | "academic" | "attendance" | "behaviour" | "report";
+  title: string;
+  body: string;
+  visible_to_parent: boolean;
+  created_by: string | null;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -319,6 +384,36 @@ export type Database = {
         StudentGuardianRow,
         InsertOf<StudentGuardianRow>,
         Partial<StudentGuardianRow>
+      >;
+      school_announcements: Table<
+        SchoolAnnouncementRow,
+        InsertOf<SchoolAnnouncementRow>,
+        Partial<SchoolAnnouncementRow>
+      >;
+      parent_messages: Table<
+        ParentMessageRow,
+        InsertOf<ParentMessageRow>,
+        Partial<ParentMessageRow>
+      >;
+      student_attendance: Table<
+        StudentAttendanceRow,
+        InsertOf<StudentAttendanceRow>,
+        Partial<StudentAttendanceRow>
+      >;
+      student_results: Table<
+        StudentResultRow,
+        InsertOf<StudentResultRow>,
+        Partial<StudentResultRow>
+      >;
+      student_feedback: Table<
+        StudentFeedbackRow,
+        InsertOf<StudentFeedbackRow>,
+        Partial<StudentFeedbackRow>
+      >;
+      student_assignments: Table<
+        StudentAssignmentRow,
+        InsertOf<StudentAssignmentRow>,
+        Partial<StudentAssignmentRow>
       >;
     };
     Views: Record<string, never>;

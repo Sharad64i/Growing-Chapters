@@ -171,6 +171,31 @@ async function main() {
     }
   }
 
+  // Link demo parent auth account to the seeded guardian profile when present.
+  const parentUserId = byEmail.get("parent@nextchapter.test");
+  if (parentUserId) {
+    const guardians = await rest(
+      `guardians?select=id,user_id&school_id=eq.${school.id}&email=eq.priya.sharma@example.com`,
+    );
+    const guardian = guardians[0];
+    if (guardian && !guardian.user_id) {
+      const response = await fetch(
+        `${url}/rest/v1/guardians?id=eq.${guardian.id}&school_id=eq.${school.id}`,
+        {
+          method: "PATCH",
+          headers: authHeaders({ Prefer: "return=minimal" }),
+          body: JSON.stringify({ user_id: parentUserId }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(
+          `Link guardian failed: ${response.status} ${await response.text()}`,
+        );
+      }
+      console.log("linked guardian profile");
+    }
+  }
+
   console.log(`\n${demoUsers.length} demo accounts ready on ${school.slug}.`);
 }
 
