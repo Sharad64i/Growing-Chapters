@@ -63,7 +63,8 @@ async function loadRoles(
   const { data: links, error: linkError } = await supabase
     .from("user_roles")
     .select("role_id, school_id")
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .is("disabled_at", null);
 
   if (linkError) {
     console.error("[auth] Could not load role assignments", linkError.code);
