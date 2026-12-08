@@ -48,7 +48,7 @@ export async function getParentPortalContext(): Promise<ParentPortalContext | nu
     return { guardian, linkedStudents: [] };
   }
 
-  const [{ data: students }, { data: classes }, { data: sections }] =
+  const [{ data: students, error: studentsError }, { data: classes }, { data: sections }] =
     await Promise.all([
       supabase
         .from("students")
@@ -59,6 +59,11 @@ export async function getParentPortalContext(): Promise<ParentPortalContext | nu
       supabase.from("classes").select("id,name").eq("school_id", schoolId),
       supabase.from("sections").select("id,name").eq("school_id", schoolId),
     ]);
+
+  if (studentsError) {
+    // Fail closed: do not expose partial/guessed access on query failure.
+    return { guardian, linkedStudents: [] };
+  }
 
   const classById = new Map((classes ?? []).map((c) => [c.id, c.name]));
   const sectionById = new Map((sections ?? []).map((s) => [s.id, s.name]));
