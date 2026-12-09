@@ -18,6 +18,8 @@ Next Chapter uses Supabase PostgreSQL. This document describes the schema/migrat
 | 6 | `20261208110000_parent_portal.sql` | Parent portal data tables (announcements/messages/attendance/results/feedback/assignments) and policies. |
 | 7 | `20261208120000_teacher_assignment_scope.sql` | Extends `teacher_class_assignments` with `subject_id` and `is_class_teacher`. |
 | 8 | `20261208130000_account_lifecycle.sql` | `account_invitations` table and `user_roles` disable fields/policies. |
+| 9 | `20261208140000_rls_assignment_scope.sql` | Assignment-scoped teacher visibility and student access helper. |
+| 10 | `20261208150000_rls_disabled_roles.sql` | RLS helpers ignore disabled role assignments and inactive teacher records. |
 
 Applied migrations are immutable. Corrections/additions must be new timestamped migrations.
 
@@ -105,9 +107,9 @@ RLS is enabled on school-owned tables. Policies are conservative and school-scop
 - **Sensitive wellbeing/counselling/safety records**: not exposed through ordinary parent portal APIs/queries.
 
 ### Account lifecycle enforcement
-- Disabled `user_roles` (`disabled_at` set) are ignored by session resolution and blocked by guards.
-- Deactivation currently revokes app access by disabling role assignment / record status checks; it does **not** delete historical records.
-- Full Supabase Auth user ban/revocation is a follow-up hardening item.
+- Disabled `user_roles` (`disabled_at` set) are ignored by session resolution, guards, and RLS helpers (`is_school_member`, `has_school_role`, `current_user_school_ids`, guardian/teacher/student access checks).
+- Deactivation revokes app access by disabling the role assignment and by applying a global Supabase Auth ban only when the user has no active school roles left. Historical records are never deleted.
+- `students` rows that are soft-deleted/inactive and `teachers` rows marked inactive do not satisfy access helpers.
 
 ---
 
