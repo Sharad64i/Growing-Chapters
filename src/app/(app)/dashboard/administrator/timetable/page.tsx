@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TimetableEntryForm } from "@/features/timetable/components/timetable-entry-form";
+import { TimetableWeekGrid } from "@/features/timetable/components/timetable-week";
 import { getTimetableOptions, listTimetableEntries } from "@/features/timetable/server/queries";
 import { deleteTimetableEntryAction } from "@/features/timetable/server/actions";
 import { requireRoleAccess } from "@/lib/auth/guards";
@@ -156,6 +157,18 @@ export default async function AdminTimetablePage({
           </div>
         )}
       </SectionCard>
+
+      {entries.length > 0 ? (
+        <SectionCard
+          title="Weekly timetable"
+          description="Weekly period grid for the selected filters. One column per day, rows per period."
+        >
+          <TimetableWeekGrid
+            entries={entries}
+            days={[...new Set(entries.map((entry) => entry.day_of_week))].sort((a, b) => a - b)}
+          />
+        </SectionCard>
+      ) : null}
     </div>
   );
 }
