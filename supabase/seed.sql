@@ -239,6 +239,23 @@ where c.school_id = '11111111-1111-4111-8111-111111111111'
   and c.level = 11
 on conflict (id) do nothing;
 
+-- Demo teaching assignment: Daniel teaches Mathematics to Maya's class/section
+insert into public.teacher_class_assignments (
+  school_id, teacher_id, class_id, section_id, subject_id, academic_year_id, is_class_teacher
+)
+select
+  t.school_id,
+  t.id,
+  s.class_id,
+  s.section_id,
+  '60000000-0000-4000-8000-000000000002',
+  '22222222-2222-4222-8222-222222222222',
+  true
+from public.teachers t
+join public.students s on s.id = '70000000-0000-4000-8000-000000000001'
+where t.id = 'a0000000-0000-4000-8000-000000000001'
+on conflict do nothing;
+
 -- Academic history -----------------------------------------------------------
 
 insert into public.student_enrollments (

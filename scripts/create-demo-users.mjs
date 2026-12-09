@@ -136,6 +136,7 @@ async function main() {
     if (!userId) {
       const created = await createUser(demo);
       userId = created.id;
+      byEmail.set(demo.email, userId);
       console.log(`created ${demo.email}`);
     } else {
       console.log(`reused  ${demo.email}`);
