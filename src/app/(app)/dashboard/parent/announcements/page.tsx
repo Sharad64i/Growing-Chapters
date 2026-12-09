@@ -11,7 +11,7 @@ export const instant = false;
 
 export default async function ParentAnnouncementsPage() {
   await requireRoleAccess("parent");
-  const announcements = await listAnnouncements();
+  const announcements = await listAnnouncements(["all", "parents"]);
 
   return (
     <div className="space-y-6">

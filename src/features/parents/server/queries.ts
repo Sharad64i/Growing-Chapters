@@ -99,13 +99,17 @@ export async function getVerifiedLinkedStudent(
   return { guardian: portal.guardian, student };
 }
 
-export async function listAnnouncements(): Promise<SchoolAnnouncementRow[]> {
+export type AnnouncementAudience = "all" | "parents" | "students" | "staff";
+
+export async function listAnnouncements(
+  audiences: AnnouncementAudience[] = ["all"],
+): Promise<SchoolAnnouncementRow[]> {
   const { supabase, schoolId } = await getSchoolClient();
   const { data } = await supabase
     .from("school_announcements")
     .select("*")
     .eq("school_id", schoolId)
-    .in("audience", ["all", "parents"])
+    .in("audience", audiences)
     .order("published_at", { ascending: false })
     .limit(20);
   return data ?? [];

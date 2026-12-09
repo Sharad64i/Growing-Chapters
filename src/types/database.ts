@@ -387,10 +387,7 @@ export type Database = {
       >;
       user_profiles: Table<
         UserProfileRow,
-        Omit<UserProfileRow, "created_at" | "updated_at"> & {
-          created_at?: string;
-          updated_at?: string;
-        },
+        Partial<UserProfileRow> & { user_id: string },
         Partial<UserProfileRow>
       >;
       roles: Table<RoleRow, InsertOf<RoleRow>, Partial<RoleRow>>;

@@ -50,18 +50,19 @@ This file tracks what is actually implemented in the codebase. It complements `d
 - `account_invitations` tracking table + role disable fields (`user_roles.disabled_at`).
 - Session ignores disabled role assignments.
 - Student portal invitation/linking flow (admin-managed).
-- Platform-admin school-admin invitation action.
-- Admin user-management page (accounts/invitations, resend/revoke, disable/reactivate).
+- Platform-admin school-admin invitation action with explicit school selection.
+- Admin user-management page (accounts/invitations, school, last login, manage links, resend/revoke, disable/reactivate).
 - Password reset request/set-new-password UI flow (Supabase recovery).
-- Disable action also attempts Supabase auth session revocation and global ban when no active roles remain (best-effort; role disable is source of truth).
+- Disable action applies a global Supabase auth ban only when no active school roles remain; disabled role assignments are also blocked by RLS helpers.
+- Basic invitation reconciliation: pending invitations are marked accepted when the invited auth user has confirmed or signed in.
+- Account profile settings pages for administrator, teacher, and student (parent profile remains guardian contact management).
 - Account lifecycle docs: `docs/ACCOUNT_LIFECYCLE.md`.
 
 ## Partially implemented / needs follow-up
-- Assignment-scoped RLS tightening added in migration `20261208140000_rls_assignment_scope.sql` (teacher assignment visibility + teacher-student access helper; still needs production/staging SQL verification).
-- Full invitation acceptance reconciliation (Supabase handles token delivery; app tracks invitation records; no webhook/reconciliation job).
-- Auth-user ban/disable on deactivation is best-effort (global sign-out + ban only when no active roles remain). Role disable remains source of truth.
-- Last-login tracking not implemented.
-- School-admin provisioning workflow is minimal (invite action exists).
+- RLS hardening added in migrations `20261208140000_rls_assignment_scope.sql` and `20261208150000_rls_disabled_roles.sql` (teacher assignment visibility, disabled-role enforcement; still needs production/staging SQL verification).
+- Invitation acceptance reconciliation is basic (auth confirmation/last sign-in check on admin view); no webhook/reconciliation job.
+- Deactivation uses role disable + RLS enforcement and a global auth ban only when no active roles remain. Role disable remains source of truth.
+- Last-login is derived from Supabase Auth activity, not stored in app tables.
 - Student activation is admin invite/link only (no self-serve activation reconciliation).
 - Timetable, homework evaluation/submission workflows, exam scheduling, meeting schedules, notification center (placeholders/empty states where not built).
 - Bulk student import.

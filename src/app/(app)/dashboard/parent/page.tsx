@@ -17,7 +17,7 @@ export default async function ParentDashboardPage() {
   await requireRoleAccess("parent");
   const [portal, announcements, messages] = await Promise.all([
     getParentPortalContext(),
-    listAnnouncements(),
+    listAnnouncements(["all", "parents"]),
     listMessagesForGuardian(),
   ]);
 

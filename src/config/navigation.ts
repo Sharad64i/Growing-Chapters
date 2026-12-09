@@ -62,6 +62,7 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
             icon: Bell,
             badge: "4",
           },
+          { label: "My profile", href: "/profile", icon: Users },
         ],
       },
       {
@@ -116,6 +117,7 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
         items: [
           { label: "Dashboard", href: "/dashboard/teacher", icon: LayoutDashboard },
           { label: "Notifications", href: "/notifications", icon: Bell, badge: "3" },
+          { label: "My profile", href: "/profile", icon: Users },
         ],
       },
       {
@@ -160,6 +162,7 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
         items: [
           { label: "Dashboard", href: "/dashboard/student", icon: LayoutDashboard },
           { label: "Notifications", href: "/notifications", icon: Bell, badge: "2" },
+          { label: "My profile", href: "/profile", icon: Users },
         ],
       },
       {

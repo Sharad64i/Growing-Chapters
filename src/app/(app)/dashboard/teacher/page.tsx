@@ -22,7 +22,7 @@ export default async function TeacherDashboardPage() {
   const [profile, scope, announcements] = await Promise.all([
     getCurrentTeacherProfile(),
     getCurrentTeacherPortalScope(),
-    listAnnouncements(),
+    listAnnouncements(["all", "staff"]),
   ]);
 
   const studentCount = scope && scope.classSectionPairs.length > 0

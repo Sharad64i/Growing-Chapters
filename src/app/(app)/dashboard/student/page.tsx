@@ -20,7 +20,7 @@ export default async function StudentDashboardPage() {
   await requireRoleAccess("student");
   const [studentCtx, announcements] = await Promise.all([
     getCurrentStudentContext(),
-    listAnnouncements(),
+    listAnnouncements(["all", "students"]),
   ]);
 
   if (!studentCtx) {
