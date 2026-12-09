@@ -17,7 +17,7 @@ test.describe("role-based portals", () => {
     await signIn(page, "admin@nextchapter.test", /\/dashboard\/administrator$/);
     await expect(page.getByRole("heading", { name: /Welcome back,/ })).toBeVisible();
     await expect(page.getByRole("link", { name: "Manage students" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "School settings" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "School settings", exact: true })).toBeVisible();
   });
 
   test("teacher cannot access admin student management", async ({ page }) => {

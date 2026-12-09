@@ -162,4 +162,9 @@ Manual/RLS verification minimum:
 - Student/guardian/teacher invite creates auth user, role assignment, profile link, and invitation record.
 - Deactivation preserves records but blocks access.
 
+Local verification performed (2026-12-09):
+- `supabase db reset` applied every migration (including `20261208140000_rls_assignment_scope.sql` and `20261208150000_rls_disabled_roles.sql`) plus `supabase/seed.sql`.
+- SQL/RLS checks executed as `authenticated` for teacher assignment scope, parent verified links, student self-access, school-admin access, and platform-admin cross-school access. Each check was repeated after setting `user_roles.disabled_at`; all access dropped as expected.
+- Playwright suite: 23 tests passed against the local stack (auth, role portals, parent portal, student directory, account management and profile pages).
+
 See also: `docs/PROGRESS.md` and `docs/ACCOUNT_LIFECYCLE.md`.
