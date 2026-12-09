@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { inviteAccountSchema } from "@/features/accounts/schemas/account";
+import { getAuthContext } from "@/lib/auth/session";
 import { rolesCan } from "@/lib/auth/permissions";
 import { errorState, formValues, successState, type FormState } from "@/lib/form-state";
 import { getSchoolClient } from "@/lib/school-context";
@@ -24,7 +25,7 @@ function dbError(message: string, code?: string): FormState {
 }
 
 function revalidateAccounts() {
-  revalidatePath("/dashboard/administrator/users");
+  revalidatePath("/dashboard/administrator/administration");
   revalidatePath("/dashboard/administrator/students");
   revalidatePath("/dashboard/administrator/teachers");
   revalidatePath("/dashboard/administrator/parents");
@@ -214,14 +215,13 @@ export async function setAccountAccessAction(_prev: FormState, formData: FormDat
 
   if (error) return dbError("Could not update account access.", error.code);
 
-  // Best-effort session revocation / auth lock. Role disable is the source of truth for app access.
+  // Best-effort auth lock. Supabase does not expose per-user sign-out by id, so a
+  // global ban is applied only when no active school roles remain. Disabled-role
+  // RLS helpers block the account immediately in the meantime.
   try {
-    if (action === "disable") {
-      await admin.auth.admin.signOut(userId);
-    }
     await syncAuthBanForUser(admin, userId);
   } catch {
-    // Do not fail the role update if auth-admin revocation is unavailable; guards still block access.
+    // Do not fail the role update if auth-admin revocation is unavailable; guards + RLS still block access.
   }
 
   revalidateAccounts();
@@ -229,14 +229,26 @@ export async function setAccountAccessAction(_prev: FormState, formData: FormDat
 }
 
 export async function inviteSchoolAdminAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const client = await getSchoolClient();
-  const isPlatformAdmin = client.context.roleKeys.includes("platform_admin");
-  if (!isPlatformAdmin) return errorState("Only a platform administrator can invite school administrators.");
+  const context = await getAuthContext();
+  if (!context) return errorState("You must be signed in.");
+  if (!context.roleKeys.includes("platform_admin")) {
+    return errorState("Only a platform administrator can invite school administrators.");
+  }
+
+  const schoolId = String(formData.get("school_id") ?? "");
+  if (!schoolId) return errorState("Select a school for this administrator.");
 
   const parsed = inviteAccountSchema.safeParse(formValues(formData));
   if (!parsed.success) return errorState(parsed.error);
 
   const admin = createAdminClient();
+  const { data: school } = await admin
+    .from("schools")
+    .select("id, name")
+    .eq("id", schoolId)
+    .maybeSingle();
+  if (!school) return errorState("That school could not be found.");
+
   const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(parsed.data.email, {
     data: { first_name: parsed.data.first_name, last_name: parsed.data.last_name },
   });
@@ -245,22 +257,22 @@ export async function inviteSchoolAdminAction(_prev: FormState, formData: FormDa
   }
 
   try {
-    await ensureRole(invited.user.id, "school_admin", client.schoolId);
+    await ensureRole(invited.user.id, "school_admin", school.id);
   } catch (e: unknown) {
     const code = typeof e === "object" && e && "code" in e ? String((e as { code?: string }).code) : undefined;
     return dbError("Could not assign the school admin role.", code);
   }
 
   await upsertInvitation({
-    schoolId: client.schoolId,
+    schoolId: school.id,
     profileType: "school_admin",
     profileId: invited.user.id,
     userId: invited.user.id,
     email: parsed.data.email,
     roleKey: "school_admin",
-    invitedBy: client.context.user.id,
+    invitedBy: context.user.id,
   });
 
   revalidateAccounts();
-  return successState("School administrator invitation sent.");
+  return successState(`School administrator invitation sent for ${school.name}.`);
 }
