@@ -20,6 +20,8 @@ Next Chapter uses Supabase PostgreSQL. This document describes the schema/migrat
 | 8 | `20261208130000_account_lifecycle.sql` | `account_invitations` table and `user_roles` disable fields/policies. |
 | 9 | `20261208140000_rls_assignment_scope.sql` | Assignment-scoped teacher visibility and student access helper. |
 | 10 | `20261208150000_rls_disabled_roles.sql` | RLS helpers ignore disabled role assignments and inactive teacher records. |
+| 11 | `20261209090000_attendance_management.sql` | Attendance sessions, per-session records, audit history, attendance RLS. |
+| 12 | `20261210090000_timetable.sql` | `timetable_entries` (one row per period), teacher access helper and RLS. |
 
 Applied migrations are immutable. Corrections/additions must be new timestamped migrations.
 
@@ -80,6 +82,9 @@ Tenant rule: school-owned rows carry `school_id`. Client input must never be tru
 - `teachers`: profile fields, status, optional `user_id` link.
 - `teacher_subject_assignments`: teacher ↔ subject (school-scoped, unique pair).
 - `teacher_class_assignments`: teacher ↔ class/section assignment with `subject_id` (nullable) and `is_class_teacher` (bool) for class-teacher/subject-teacher responsibilities.
+
+### Timetable
+- `timetable_entries`: one row per timetable period (school, academic year, class, section, subject, teacher, day of week 1–7, period number, start/end time, optional room, created/updated audit fields). Uniqueness is enforced per class/section/day/period; end time must follow start time; half-open intervals allow consecutive periods. Teacher access resolves through `teacher_class_assignments` via `public.teacher_has_timetable_assignment`.
 
 ### Guardians / parent portal
 - `guardians`, `student_guardians`: guardian records and verified guardian-student links (many-to-many).

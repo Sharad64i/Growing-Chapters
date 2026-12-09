@@ -12,6 +12,8 @@ type SubmitButtonProps = {
   size?: React.ComponentProps<typeof Button>["size"];
   className?: string;
   disabled?: boolean;
+  name?: string;
+  value?: string;
 };
 
 /**
@@ -25,12 +27,16 @@ export function SubmitButton({
   size,
   className,
   disabled,
+  name,
+  value,
 }: SubmitButtonProps) {
   const { pending } = useFormStatus();
 
   return (
     <Button
       type="submit"
+      name={name}
+      value={value}
       variant={variant}
       size={size}
       className={className}

@@ -274,6 +274,31 @@ export type TeacherClassAssignmentRow = Timestamped & {
   academic_year_id: string;
 };
 
+export type TimetableEntryRow = Timestamped & {
+  school_id: string;
+  academic_year_id: string;
+  class_id: string;
+  section_id: string;
+  subject_id: string;
+  teacher_id: string;
+  day_of_week: number;
+  period_number: number;
+  start_time: string;
+  end_time: string;
+  room: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type TimetableEntryWithRelations = TimetableEntryRow & {
+  className: string;
+  sectionName: string | null;
+  subjectName: string;
+  subjectCode: string;
+  teacherName: string;
+  academicYearName: string;
+};
+
 export type GuardianRow = Timestamped & {
   school_id: string;
   user_id: string | null;
@@ -342,10 +367,63 @@ export type SchoolAnnouncementRow = Timestamped & {
 export type StudentAttendanceRow = Timestamped & {
   school_id: string;
   student_id: string;
+  session_id: string | null;
   attendance_date: string;
-  status: "present" | "absent" | "late" | "excused";
+  status: "present" | "absent" | "late" | "excused" | "not_marked";
   note: string | null;
   recorded_by: string | null;
+  updated_by: string | null;
+};
+
+export type AttendanceSessionRow = Timestamped & {
+  school_id: string;
+  academic_year_id: string;
+  class_id: string;
+  section_id: string | null;
+  attendance_date: string;
+  session_label: string;
+  status: "draft" | "submitted";
+  notes: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+  submitted_by: string | null;
+  submitted_at: string | null;
+};
+
+export type AttendanceSessionTeacherRow = {
+  session_id: string;
+  teacher_id: string;
+  school_id: string;
+  granted_by: string | null;
+  created_at: string;
+};
+
+export type StudentAttendanceHistoryRow = {
+  id: string;
+  school_id: string;
+  attendance_id: string | null;
+  session_id: string | null;
+  student_id: string;
+  attendance_date: string;
+  action: "create" | "update" | "delete";
+  previous_status:
+    | "present"
+    | "absent"
+    | "late"
+    | "excused"
+    | "not_marked"
+    | null;
+  new_status:
+    | "present"
+    | "absent"
+    | "late"
+    | "excused"
+    | "not_marked"
+    | null;
+  previous_note: string | null;
+  new_note: string | null;
+  changed_by: string | null;
+  changed_at: string;
 };
 
 export type StudentResultRow = Timestamped & {
@@ -449,6 +527,31 @@ export type Database = {
         InsertOf<StudentAttendanceRow>,
         Partial<StudentAttendanceRow>
       >;
+      attendance_sessions: Table<
+        AttendanceSessionRow,
+        InsertOf<AttendanceSessionRow>,
+        Partial<AttendanceSessionRow>
+      >;
+      attendance_session_teachers: Table<
+        AttendanceSessionTeacherRow,
+        Omit<AttendanceSessionTeacherRow, "created_at"> & {
+          created_at?: string;
+        },
+        Partial<AttendanceSessionTeacherRow>
+      >;
+      student_attendance_history: Table<
+        StudentAttendanceHistoryRow,
+        Omit<StudentAttendanceHistoryRow, "id" | "changed_at"> & {
+          id?: string;
+          changed_at?: string;
+        },
+        Partial<StudentAttendanceHistoryRow>
+      >;
+      timetable_entries: Table<
+        TimetableEntryRow,
+        InsertOf<TimetableEntryRow>,
+        Partial<TimetableEntryRow>
+      >;
       student_results: Table<
         StudentResultRow,
         InsertOf<StudentResultRow>,
@@ -489,6 +592,17 @@ export type Database = {
       };
       can_view_user: {
         Args: { target_user_id: string };
+        Returns: boolean;
+      };
+      teacher_has_timetable_assignment: {
+        Args: {
+          target_school_id: string;
+          target_teacher_id: string;
+          target_class_id: string;
+          target_section_id: string | null;
+          target_subject_id: string;
+          target_academic_year_id: string;
+        };
         Returns: boolean;
       };
     };

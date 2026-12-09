@@ -4,6 +4,7 @@ import {
   Bell,
   BookOpen,
   Building2,
+  CalendarCheck,
   CalendarDays,
   ClipboardList,
   Compass,
@@ -73,6 +74,8 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
           { label: "Teachers", href: "/teachers", icon: GraduationCap },
           { label: "Parents & guardians", href: "/parents", icon: HeartHandshake },
           { label: "Academics", href: "/academics", icon: BookOpen },
+          { label: "Attendance", href: "/attendance", icon: CalendarCheck },
+          { label: "Timetable", href: "/timetable", icon: CalendarDays },
         ],
       },
       {
@@ -124,6 +127,8 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
         label: "Teaching",
         items: [
           { label: "My students", href: "/students", icon: Users },
+          { label: "Attendance", href: "/attendance", icon: CalendarCheck },
+          { label: "Timetable", href: "/timetable", icon: CalendarDays },
           { label: "Academics", href: "/academics", icon: BookOpen },
           { label: "Assignments", href: "/assignments", icon: ClipboardList },
           { label: "Examinations", href: "/examinations", icon: Award },
@@ -169,6 +174,8 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
         label: "My learning",
         items: [
           { label: "Academics", href: "/academics", icon: BookOpen },
+          { label: "Attendance", href: "/attendance", icon: CalendarCheck },
+          { label: "Timetable", href: "/timetable", icon: CalendarDays },
           { label: "Assignments", href: "/assignments", icon: ClipboardList },
           { label: "Examinations", href: "/examinations", icon: Award },
           { label: "Learning roadmap", href: "/learning", icon: Compass },
@@ -217,6 +224,8 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
           { label: "Examinations", href: "/examinations", icon: Award },
           { label: "Assignments", href: "/assignments", icon: ClipboardList },
           { label: "Calendar", href: "/academics", icon: CalendarDays },
+          { label: "Attendance", href: "/attendance", icon: CalendarCheck },
+          { label: "Timetable", href: "/timetable", icon: CalendarDays },
         ],
       },
       {

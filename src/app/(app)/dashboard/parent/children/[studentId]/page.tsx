@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { AttendanceStatusBadge } from "@/features/attendance/components/attendance-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -32,9 +33,11 @@ export default async function ChildProgressPage({ params }: { params: Promise<{ 
 
   const { student } = verified;
   const siblings = (portal?.linkedStudents ?? []).filter((s) => s.id !== student.id);
-  const present = attendance.filter((a) => a.status === "present").length;
-  const total = attendance.length;
-  const rate = total > 0 ? Math.round((present / total) * 100) : null;
+  const marked = attendance.filter((a) => a.status !== "not_marked");
+  const present = marked.filter((a) => a.status === "present").length;
+  const late = marked.filter((a) => a.status === "late").length;
+  const rate =
+    marked.length > 0 ? Math.round(((present + late) / marked.length) * 100) : null;
 
   return (
     <div className="space-y-6">
@@ -53,7 +56,7 @@ export default async function ChildProgressPage({ params }: { params: Promise<{ 
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <SectionCard title="Attendance"><p className="text-2xl font-semibold">{rate !== null ? `${rate}%` : "—"}</p><p className="text-xs text-muted-foreground">{total > 0 ? `${present}/${total} days present` : "No attendance records yet"}</p></SectionCard>
+        <SectionCard title="Attendance"><p className="text-2xl font-semibold">{rate !== null ? `${rate}%` : "—"}</p><p className="text-xs text-muted-foreground">{marked.length > 0 ? `${present + late}/${marked.length} marked sessions attended` : "No marked attendance yet"}</p></SectionCard>
         <SectionCard title="Assignments"><p className="text-2xl font-semibold">{assignments.length}</p><p className="text-xs text-muted-foreground">Records visible to you</p></SectionCard>
         <SectionCard title="Results"><p className="text-2xl font-semibold">{results.length}</p><p className="text-xs text-muted-foreground">Published results</p></SectionCard>
         <SectionCard title="Feedback"><p className="text-2xl font-semibold">{feedback.length}</p><p className="text-xs text-muted-foreground">Teacher feedback items</p></SectionCard>
@@ -61,7 +64,7 @@ export default async function ChildProgressPage({ params }: { params: Promise<{ 
 
       <SectionCard title="Attendance" description="Recent attendance records.">
         {attendance.length === 0 ? <EmptyState icon={CalendarCheck} title="No attendance records" description="Attendance records will appear here when the school records them." /> : (
-          <div className="rounded-lg border border-border"><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Status</TableHead><TableHead>Note</TableHead></TableRow></TableHeader><TableBody>{attendance.map((a) => (<TableRow key={a.id}><TableCell>{a.attendance_date}</TableCell><TableCell><Badge variant={a.status === "present" ? "default" : a.status === "late" ? "secondary" : "outline"}>{a.status}</Badge></TableCell><TableCell className="text-muted-foreground">{a.note || "—"}</TableCell></TableRow>))}</TableBody></Table></div>
+          <div className="rounded-lg border border-border"><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Status</TableHead><TableHead>Note</TableHead></TableRow></TableHeader><TableBody>{attendance.map((a) => (<TableRow key={a.id}><TableCell>{a.attendance_date}</TableCell><TableCell><AttendanceStatusBadge status={a.status} /></TableCell><TableCell className="text-muted-foreground">{a.note || "—"}</TableCell></TableRow>))}</TableBody></Table></div>
         )}
       </SectionCard>
 
