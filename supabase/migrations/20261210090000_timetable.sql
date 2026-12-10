@@ -118,22 +118,18 @@ revoke all on public.timetable_entries from anon;
 
 grant select, insert, update, delete on public.timetable_entries to authenticated;
 
+drop policy if exists "timetable_entries_select_visible" on public.timetable_entries;
 create policy "timetable_entries_select_visible"
   on public.timetable_entries for select to authenticated
   using (
     public.can_manage_school(school_id)
-    or exists (
-      select 1
-      from public.teacher_class_assignments tca
-      where tca.school_id = timetable_entries.school_id
-        and public.teacher_has_timetable_assignment(
-          timetable_entries.school_id,
-          tca.teacher_id,
-          timetable_entries.class_id,
-          timetable_entries.section_id,
-          timetable_entries.subject_id,
-          timetable_entries.academic_year_id
-        )
+    or public.teacher_has_timetable_assignment(
+      school_id,
+      teacher_id,
+      class_id,
+      section_id,
+      subject_id,
+      academic_year_id
     )
     or exists (
       select 1
@@ -176,60 +172,21 @@ create policy "timetable_entries_select_visible"
     )
   );
 
-create policy "timetable_entries_insert_authorized"
+-- Timetable mutations are an administrative operation. Teachers and students
+-- get read-only visibility through the policies above; only school managers may
+-- create, edit or delete periods.
+drop policy if exists "timetable_entries_insert_managers" on public.timetable_entries;
+create policy "timetable_entries_insert_managers"
   on public.timetable_entries for insert to authenticated
-  with check (
-    public.can_manage_school(school_id)
-    or exists (
-      select 1
-      from public.teacher_class_assignments tca
-      where tca.school_id = new.school_id
-        and public.teacher_has_timetable_assignment(
-          new.school_id,
-          tca.teacher_id,
-          new.class_id,
-          new.section_id,
-          new.subject_id,
-          new.academic_year_id
-        )
-    )
-  );
+  with check (public.can_manage_school(school_id));
 
-create policy "timetable_entries_update_authorized"
+drop policy if exists "timetable_entries_update_managers" on public.timetable_entries;
+create policy "timetable_entries_update_managers"
   on public.timetable_entries for update to authenticated
-  using (
-    public.can_manage_school(school_id)
-    or exists (
-      select 1
-      from public.teacher_class_assignments tca
-      where tca.school_id = timetable_entries.school_id
-        and public.teacher_has_timetable_assignment(
-          timetable_entries.school_id,
-          tca.teacher_id,
-          timetable_entries.class_id,
-          timetable_entries.section_id,
-          timetable_entries.subject_id,
-          timetable_entries.academic_year_id
-        )
-    )
-  )
-  with check (
-    public.can_manage_school(school_id)
-    or exists (
-      select 1
-      from public.teacher_class_assignments tca
-      where tca.school_id = new.school_id
-        and public.teacher_has_timetable_assignment(
-          new.school_id,
-          tca.teacher_id,
-          new.class_id,
-          new.section_id,
-          new.subject_id,
-          new.academic_year_id
-        )
-    )
-  );
+  using (public.can_manage_school(school_id))
+  with check (public.can_manage_school(school_id));
 
+drop policy if exists "timetable_entries_delete_managers" on public.timetable_entries;
 create policy "timetable_entries_delete_managers"
   on public.timetable_entries for delete to authenticated
   using (public.can_manage_school(school_id));

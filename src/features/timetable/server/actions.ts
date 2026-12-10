@@ -15,11 +15,6 @@ const PATHS = {
   parent: "/dashboard/parent/timetable",
 } as const;
 
-type ManageableTimetableClient = SchoolClient & {
-  isManager: boolean;
-  teacherId?: string;
-};
-
 function revalidateTimetable(entryId?: string) {
   revalidatePath(PATHS.administratorList);
   revalidatePath(PATHS.teacher);
@@ -27,29 +22,22 @@ function revalidateTimetable(entryId?: string) {
   revalidatePath(PATHS.parent);
 
   if (entryId) {
-    revalidatePath(`${PATHS.administratorList}/${entryId}`);
+    revalidatePath(`${PATHS.administratorList}/${entryId}/edit`);
   }
 }
 
-async function requireTimetableAccess(): Promise<ManageableTimetableClient | null> {
+/**
+ * Timetable mutations are an administrative operation. Teachers, students and
+ * parents get read-only timetable views, so only school managers reach here.
+ */
+async function requireTimetableManager() {
   const client = await getSchoolClient();
 
-  if (rolesCan(client.context.dashboardRoles, "academics.manage")) {
-    return { ...client, isManager: true };
-  }
-
-  const { data } = await client.supabase
-    .from("teachers")
-    .select("id, status")
-    .eq("school_id", client.schoolId)
-    .eq("user_id", client.context.user.id)
-    .maybeSingle();
-
-  if (!data || data.status === "inactive") {
+  if (!rolesCan(client.context.dashboardRoles, "academics.manage")) {
     return null;
   }
 
-  return { ...client, isManager: false, teacherId: data.id };
+  return client;
 }
 
 function overlaps(startA: string, endA: string, startB: string, endB: string): boolean {
@@ -67,33 +55,8 @@ function formatTime(value: string | null): string {
   return value.length === 5 ? `${value}:00` : value;
 }
 
-async function teacherHasAssignment(
-  client: ManageableTimetableClient,
-  academicYearId: string,
-  classId: string,
-  sectionId: string | null,
-  subjectId: string,
-): Promise<boolean> {
-  if (client.isManager) return true;
-
-  const teacherId = client.teacherId;
-
-  if (!teacherId) return false;
-
-  const { data } = await client.supabase.rpc("teacher_has_timetable_assignment", {
-    target_school_id: client.schoolId,
-    target_teacher_id: teacherId,
-    target_class_id: classId,
-    target_section_id: sectionId,
-    target_subject_id: subjectId,
-    target_academic_year_id: academicYearId,
-  });
-
-  return Boolean(data);
-}
-
 async function findTimetableConflict(
-  client: ManageableTimetableClient,
+  client: SchoolClient,
   input: {
     teacher_id: string;
     academic_year_id: string;
@@ -173,7 +136,7 @@ export async function createTimetableEntryAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const client = await requireTimetableAccess();
+  const client = await requireTimetableManager();
 
   if (!client) {
     return errorState("You do not have permission to manage the timetable.");
@@ -186,20 +149,6 @@ export async function createTimetableEntryAction(
   }
 
   const values = parsed.data;
-
-  if (!client.isManager) {
-    const allowed = await teacherHasAssignment(
-      client,
-      values.academic_year_id,
-      values.class_id,
-      values.section_id,
-      values.subject_id,
-    );
-
-    if (!allowed) {
-      return errorState("You are not authorised to create timetable entries for this class and subject.");
-    }
-  }
 
   const conflict = await findTimetableConflict(client, {
     teacher_id: values.teacher_id,
@@ -242,7 +191,9 @@ export async function createTimetableEntryAction(
     return errorState(
       error.code === "23505"
         ? "That class, section and period already has a timetable entry."
-        : "Could not create the timetable entry.",
+        : error.code === "23503"
+          ? "That section does not belong to the selected class and academic year."
+          : "Could not create the timetable entry.",
     );
   }
 
@@ -267,7 +218,7 @@ export async function updateTimetableEntryAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const client = await requireTimetableAccess();
+  const client = await requireTimetableManager();
 
   if (!client) {
     return errorState("You do not have permission to manage the timetable.");
@@ -288,27 +239,13 @@ export async function updateTimetableEntryAction(
 
   const { data: existing } = await client.supabase
     .from("timetable_entries")
-    .select("*")
+    .select("id")
     .eq("school_id", client.schoolId)
     .eq("id", id)
     .maybeSingle();
 
   if (!existing) {
     return errorState("That timetable entry could not be found.");
-  }
-
-  if (!client.isManager) {
-    const allowed = await teacherHasAssignment(
-      client,
-      existing.academic_year_id,
-      existing.class_id,
-      existing.section_id,
-      existing.subject_id,
-    );
-
-    if (!allowed) {
-      return errorState("You are not authorised to edit this timetable entry.");
-    }
   }
 
   const conflict = await findTimetableConflict(client, {
@@ -351,7 +288,9 @@ export async function updateTimetableEntryAction(
     return errorState(
       error.code === "23505"
         ? "That class, section and period already has a timetable entry."
-        : "Could not update the timetable entry.",
+        : error.code === "23503"
+          ? "That section does not belong to the selected class and academic year."
+          : "Could not update the timetable entry.",
     );
   }
 
@@ -363,7 +302,7 @@ export async function deleteTimetableEntryAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const client = await requireTimetableAccess();
+  const client = await requireTimetableManager();
 
   if (!client) {
     return errorState("You do not have permission to manage the timetable.");
@@ -377,27 +316,13 @@ export async function deleteTimetableEntryAction(
 
   const { data: existing } = await client.supabase
     .from("timetable_entries")
-    .select("id, teacher_id, academic_year_id, class_id, section_id, subject_id")
+    .select("id")
     .eq("school_id", client.schoolId)
     .eq("id", id)
     .maybeSingle();
 
   if (!existing) {
     return errorState("That timetable entry could not be found.");
-  }
-
-  if (!client.isManager) {
-    const allowed = await teacherHasAssignment(
-      client,
-      existing.academic_year_id,
-      existing.class_id,
-      existing.section_id,
-      existing.subject_id,
-    );
-
-    if (!allowed) {
-      return errorState("You are not authorised to delete this timetable entry.");
-    }
   }
 
   const { error } = await client.supabase

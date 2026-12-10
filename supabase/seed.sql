@@ -321,3 +321,45 @@ values
   ('90000000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111', '70000000-0000-4000-8000-000000000002', '80000000-0000-4000-8000-000000000002', 'father', true, true),
   ('90000000-0000-4000-8000-000000000003', '11111111-1111-4111-8111-111111111111', '70000000-0000-4000-8000-000000000003', '80000000-0000-4000-8000-000000000003', 'mother', true, true)
 on conflict (id) do nothing;
+
+-- Demo timetable -------------------------------------------------------------
+-- Class 8 B has Mathematics with the seeded teacher (Daniel Mensah is the
+-- class teacher there), one period per weekday. This keeps the admin, teacher,
+-- student and parent timetable views demonstrable straight after `db reset`.
+
+insert into public.timetable_entries (
+  school_id, academic_year_id, class_id, section_id, subject_id, teacher_id,
+  day_of_week, period_number, start_time, end_time, room
+)
+select
+  c.school_id,
+  ay.id,
+  c.id,
+  s.id,
+  sub.id,
+  t.id,
+  d.day,
+  1,
+  '09:00'::time,
+  '09:45'::time,
+  s.room
+from public.classes c
+join public.sections s
+  on s.school_id = c.school_id
+ and s.class_id = c.id
+ and s.name = 'B'
+join public.academic_years ay
+  on ay.school_id = c.school_id
+ and ay.is_current
+ and s.academic_year_id = ay.id
+join public.subjects sub
+  on sub.school_id = c.school_id
+ and sub.code = 'MAT'
+join public.teachers t
+  on t.school_id = c.school_id
+ and t.employee_number = 'NIS-T-014'
+cross join (values (1), (2), (3), (4), (5)) as d(day)
+where c.school_id = '11111111-1111-4111-8111-111111111111'
+  and c.level = 8
+on conflict (school_id, academic_year_id, class_id, section_id, day_of_week, period_number) do nothing;
+

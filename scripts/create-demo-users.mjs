@@ -222,6 +222,31 @@ async function main() {
     }
   }
 
+  // Link demo student auth account to the seeded student profile when present.
+  const studentUserId = byEmail.get("student@nextchapter.test");
+  if (studentUserId) {
+    const students = await rest(
+      `students?select=id,user_id&school_id=eq.${school.id}&admission_number=eq.NIS-2026-0101`,
+    );
+    const student = students[0];
+    if (student && !student.user_id) {
+      const response = await fetch(
+        `${url}/rest/v1/students?id=eq.${student.id}&school_id=eq.${school.id}`,
+        {
+          method: "PATCH",
+          headers: authHeaders({ Prefer: "return=minimal" }),
+          body: JSON.stringify({ user_id: studentUserId }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(
+          `Link student failed: ${response.status} ${await response.text()}`,
+        );
+      }
+      console.log("linked student profile");
+    }
+  }
+
   console.log(`\n${demoUsers.length} demo accounts ready on ${school.slug}.`);
 }
 

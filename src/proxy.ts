@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { getSupabasePublicConfig, isDemoMode } from "@/lib/env";
 import { updateSession } from "@/lib/supabase/proxy";
-import { DASHBOARD_MODULE_KEYS, DASHBOARD_ROLES } from "@/types/domain";
+import { DASHBOARD_MODULE_KEYS, DASHBOARD_ROLES, DASHBOARD_ROUTE_SEGMENTS } from "@/types/domain";
 
 const PUBLIC_PATHS = ["/sign-in", "/auth", "/access-pending", "/forgot-password", "/reset-password"];
 
@@ -17,7 +17,10 @@ function isDashboardRole(value: string) {
 }
 
 function isDashboardModule(value: string) {
-  return (DASHBOARD_MODULE_KEYS as readonly string[]).includes(value);
+  return (
+    (DASHBOARD_MODULE_KEYS as readonly string[]).includes(value) ||
+    (DASHBOARD_ROUTE_SEGMENTS as readonly string[]).includes(value)
+  );
 }
 
 /**

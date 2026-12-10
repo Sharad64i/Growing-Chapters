@@ -51,8 +51,6 @@ export default async function AdminTimetablePage({
   const sectionId = firstParam(params, "section_id");
   const teacherId = firstParam(params, "teacher_id");
   const dayOfWeekParam = firstParam(params, "day_of_week");
-  const fromDate = firstParam(params, "from_date");
-  const toDate = firstParam(params, "to_date");
 
   const dayOfWeek = dayOfWeekParam ? Number(dayOfWeekParam) : undefined;
 
@@ -63,8 +61,6 @@ export default async function AdminTimetablePage({
     section_id: sectionId,
     teacher_id: teacherId,
     day_of_week: Number.isFinite(dayOfWeek) ? dayOfWeek : undefined,
-    from_date: fromDate,
-    to_date: toDate,
   });
 
   return (

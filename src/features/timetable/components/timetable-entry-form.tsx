@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 
 import { FormMessage, SelectField, TextField } from "@/components/shared/form-controls";
@@ -31,8 +31,14 @@ export function TimetableEntryForm({ mode, entry, options }: TimetableEntryFormP
   const defaultEndTime = entry ? (entry.end_time.length === 5 ? `${entry.end_time}:00` : entry.end_time) : "09:00";
   const defaultRoom = entry?.room ?? "";
 
+  const [selectedYearId, setSelectedYearId] = useState(defaultAcademicYearId);
+  const [selectedClassId, setSelectedClassId] = useState(defaultClassId);
+  const [selectedSectionId, setSelectedSectionId] = useState(defaultSectionId);
+
   const sections = options.sections.filter(
-    (section) => !defaultClassId || section.class_id === defaultClassId,
+    (section) =>
+      (!selectedClassId || section.class_id === selectedClassId) &&
+      (!selectedYearId || section.academic_year_id === selectedYearId),
   );
 
   return (
@@ -44,21 +50,32 @@ export function TimetableEntryForm({ mode, entry, options }: TimetableEntryFormP
           name="academic_year_id"
           label="Academic year"
           required
-          defaultValue={defaultAcademicYearId}
+          value={selectedYearId}
+          onChange={(event) => {
+            setSelectedYearId(event.target.value);
+            setSelectedSectionId("");
+          }}
           options={options.years.map((year) => ({ value: year.id, label: year.name }))}
         />
         <SelectField
           name="class_id"
           label="Class"
           required
-          defaultValue={defaultClassId}
+          value={selectedClassId}
+          onChange={(event) => {
+            setSelectedClassId(event.target.value);
+            setSelectedSectionId("");
+          }}
           options={options.classes.map((entryRow) => ({ value: entryRow.id, label: `${entryRow.level} · ${entryRow.name}` }))}
         />
         <SelectField
           name="section_id"
           label="Section"
           required
-          defaultValue={defaultSectionId}
+          value={selectedSectionId}
+          onChange={(event) => setSelectedSectionId(event.target.value)}
+          emptyLabel={selectedClassId ? "Select a section" : "Select a class first"}
+          disabled={!selectedClassId}
           options={sections.map((section) => ({ value: section.id, label: section.name }))}
         />
         <SelectField

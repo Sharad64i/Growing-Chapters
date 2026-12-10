@@ -34,8 +34,6 @@ export type TimetableEntryFilters = {
   section_id?: string;
   teacher_id?: string;
   day_of_week?: number;
-  from_date?: string;
-  to_date?: string;
 };
 
 export type TeacherTimetableResult = {
@@ -155,8 +153,6 @@ export async function listTimetableEntries(
   if (filters.section_id) query = query.eq("section_id", filters.section_id);
   if (filters.teacher_id) query = query.eq("teacher_id", filters.teacher_id);
   if (filters.day_of_week) query = query.eq("day_of_week", filters.day_of_week);
-  if (filters.from_date) query = query.gte("start_time", filters.from_date);
-  if (filters.to_date) query = query.lte("end_time", filters.to_date);
 
   const { data } = await query;
   const entries = (data ?? []) as TimetableEntryRow[];

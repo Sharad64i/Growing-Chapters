@@ -26,13 +26,13 @@ export const timetableEntrySchema = z
     section_id: uuidField,
     subject_id: uuidField,
     teacher_id: uuidField,
-    day_of_week: z
-      .number()
+    day_of_week: z.coerce
+      .number({ error: "Choose a day of the week" })
       .int("Day of week must be a whole number")
       .min(1, "Day of week must be between 1 and 7")
       .max(7, "Day of week must be between 1 and 7"),
-    period_number: z
-      .number()
+    period_number: z.coerce
+      .number({ error: "Enter a period number" })
       .int("Period number must be a whole number")
       .min(1, "Period number must be at least 1"),
     start_time: timeField,
@@ -61,6 +61,4 @@ export const timetableFiltersSchema = z.object({
   section_id: uuidField.optional(),
   teacher_id: uuidField.optional(),
   day_of_week: z.number().int().min(1).max(7).optional(),
-  from_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  to_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
