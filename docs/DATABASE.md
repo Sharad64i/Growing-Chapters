@@ -22,6 +22,7 @@ Next Chapter uses Supabase PostgreSQL. This document describes the schema/migrat
 | 10 | `20261208150000_rls_disabled_roles.sql` | RLS helpers ignore disabled role assignments and inactive teacher records. |
 | 11 | `20261209090000_attendance_management.sql` | Attendance sessions, per-session records, audit history, attendance RLS. |
 | 12 | `20261210090000_timetable.sql` | `timetable_entries` (one row per period), teacher access helper and RLS. |
+| 13 | `20261211090000_study_materials.sql` | `study_materials` for class/section learning resources, teacher-assignment helpers, RLS. |
 
 Applied migrations are immutable. Corrections/additions must be new timestamped migrations.
 
@@ -86,6 +87,11 @@ Tenant rule: school-owned rows carry `school_id`. Client input must never be tru
 ### Timetable
 - `timetable_entries`: one row per timetable period (school, academic year, class, section, subject, teacher, day of week 1–7, period number, start/end time, optional room, created/updated audit fields). Uniqueness is enforced per class/section/day/period; end time must follow start time; half-open intervals allow consecutive periods. Teacher access resolves through `teacher_class_assignments` via `public.teacher_has_timetable_assignment`.
 
+
+### Study material
+- `study_materials`: published learning content for one school/year/class (optionally section/subject/teacher). `material_type` is `document | video | link | note`. Uploaded files store `storage_path`/metadata in the private `learning-resources` bucket; links store `external_url`; notes require `description`. `published_at` is null for drafts.
+- RLS: school managers full access; teachers can read assigned-class material and manage their own rows for assigned classes; students/verified guardians read only published rows for the enrolled/linked class+section.
+- Helpers: `current_teacher_id(target_school_id)`, `current_teacher_has_assignment(target_school_id, target_class_id, target_section_id, target_academic_year_id)`.
 ### Guardians / parent portal
 - `guardians`, `student_guardians`: guardian records and verified guardian-student links (many-to-many).
 - `school_announcements`: school-scoped announcements (audience metadata).
@@ -123,6 +129,7 @@ RLS is enabled on school-owned tables. Policies are conservative and school-scop
 Private buckets (from storage migration and later student-document policy additions):
 - `avatars`
 - `student-documents` (private; school-manager/staff access via policies; used by student document metadata flow)
+- `learning-resources` (private; study-material uploads use admin storage client; downloads use short-lived signed URLs minted only after a caller-scoped RLS check)
 
 Do not make sensitive buckets public. Storage access must follow authenticated, school-scoped policies.
 
@@ -169,6 +176,7 @@ Manual/RLS verification minimum:
 
 Local verification performed (2026-12-09):
 - `supabase db reset` applied every migration (including `20261208140000_rls_assignment_scope.sql` and `20261208150000_rls_disabled_roles.sql`) plus `supabase/seed.sql`.
+- `20261211090000_study_materials.sql` was applied directly to the running local DB during development; rerun `supabase db reset` (or apply migrations in order) before relying on a clean local state. Study-material RLS verification must run as `authenticated` (not superuser).
 - SQL/RLS checks executed as `authenticated` for teacher assignment scope, parent verified links, student self-access, school-admin access, and platform-admin cross-school access. Each check was repeated after setting `user_roles.disabled_at`; all access dropped as expected.
 - Playwright suite: 23 tests passed against the local stack (auth, role portals, parent portal, student directory, account management and profile pages).
 

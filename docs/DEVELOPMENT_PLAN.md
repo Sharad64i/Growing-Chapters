@@ -146,13 +146,15 @@ The goal is a trustworthy authenticated vertical slice, not more screens.
 
 ## Week 2 — academic operations
 
-### Days 8–9 — timetable and attendance
+### Days 8-9 - timetable and attendance
 
-- Timetable periods, rooms, and teacher assignments.
-- Daily attendance register for a section.
-- Attendance corrections with reason and audit.
-- Attendance summaries for student, section, and school.
-
+- [x] Timetable periods, rooms, and teacher assignments. (local: `timetable_entries`, manager-only writes, teacher/student/parent read views)
+- [x] Daily attendance register for a section.
+- [x] Attendance corrections with reason and audit.
+- [x] Attendance summaries for student, section, and school.
+- [~] Study material publishing (teacher/admin upload/link/note, student/parent read, signed downloads) - code/migration local, role-scoped verification pending.
+- [ ] Homework/assignment publish, submission, and teacher review workflow.
+- [ ] Evaluation/feedback capture beyond existing read-only parent/student views.
 ### Days 10–11 — assessments and gradebook
 
 - Assessment definitions, grade scales, and weightings.
@@ -264,7 +266,7 @@ The goal is a trustworthy authenticated vertical slice, not more screens.
 | 3 | Students | The core record the product is built around. |
 | 4 | Teachers | Needed for classes, assessment, and feedback. |
 | 5 | Parents | Needed for the family experience. |
-| 6 | Academics | Timetable and attendance. |
+| 6 | Academics | Timetable and attendance (done locally); study material/homework/evaluation in progress. |
 | 7 | Examinations | Assessment and reports. |
 | 8 | Assignments | Daily teaching workflow. |
 | 9 | Analytics | Cross-domain insight. |
