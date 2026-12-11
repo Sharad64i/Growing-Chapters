@@ -66,7 +66,8 @@ This file tracks what is actually implemented in the codebase. It complements `d
 - Student activation is admin invite/link only (no self-serve activation reconciliation).
 - Goal 7 Part 2 Timetable: implemented locally and pushed (66c2269); migration + RLS + admin CRUD + teacher/student/parent read views + Playwright coverage.
 - Goal 7 Part 3 Study material: complete and verified (migration 20261211090000_study_materials.sql, RLS, signed download route, admin/teacher/student/parent pages, Playwright coverage). Role-scoped RLS proof: admin sees drafts, teacher/student/parent see published only, teacher create limited to assigned class, unassigned/student inserts rejected, parent update 0. Signed download returns the private file through the server route.
-- Goal 7 remaining: Part 4 Homework (replace legacy `student_assignments` read surface), Part 5 Evaluation (teacher feedback/marks; behaviour/confidential notes deferred to Goal 16). Exam scheduling, meeting schedules, notification center still placeholders.
+- Goal 7 Part 4 Homework: complete and verified (migration 20261212090000_homeworks.sql, RLS, private attachments, admin/teacher/student/parent pages, Playwright coverage). Role-scoped RLS proof: admin sees drafts, teacher/student/parent see published only, teacher create limited to assigned class, student submits only for published enrolled homework, student edits own submission until review, teacher reviews assigned-class submissions, guardians read linked-child submissions. Submissions stop being editable after teacher review.
+- Goal 7 remaining: Part 5 Evaluation (teacher feedback/marks; behaviour/confidential notes deferred to Goal 16). Exam scheduling, meeting schedules, notification center still placeholders.
 - Bulk student import.
 
 ## Not implemented yet

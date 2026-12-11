@@ -321,6 +321,43 @@ export type StudyMaterialRow = Timestamped & {
   updated_by: string | null;
 };
 
+export type HomeworkRow = Timestamped & {
+  school_id: string;
+  academic_year_id: string;
+  class_id: string;
+  section_id: string | null;
+  subject_id: string | null;
+  teacher_id: string | null;
+  title: string;
+  description: string;
+  due_at: string | null;
+  attachment_path: string | null;
+  attachment_name: string | null;
+  attachment_size: number | null;
+  attachment_mime: string | null;
+  published_at: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type HomeworkSubmissionStatus = "submitted" | "reviewed";
+
+export type HomeworkSubmissionRow = Timestamped & {
+  school_id: string;
+  homework_id: string;
+  student_id: string;
+  content: string | null;
+  attachment_path: string | null;
+  attachment_name: string | null;
+  attachment_size: number | null;
+  attachment_mime: string | null;
+  submitted_at: string;
+  status: HomeworkSubmissionStatus;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+  feedback: string | null;
+};
+
 export type GuardianRow = Timestamped & {
   school_id: string;
   user_id: string | null;
@@ -578,6 +615,16 @@ export type Database = {
         StudyMaterialRow,
         InsertOf<StudyMaterialRow>,
         Partial<StudyMaterialRow>
+      >;
+      homeworks: Table<
+        HomeworkRow,
+        InsertOf<HomeworkRow>,
+        Partial<HomeworkRow>
+      >;
+      homework_submissions: Table<
+        HomeworkSubmissionRow,
+        InsertOf<HomeworkSubmissionRow>,
+        Partial<HomeworkSubmissionRow>
       >;
       student_results: Table<
         StudentResultRow,

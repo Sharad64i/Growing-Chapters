@@ -23,6 +23,7 @@ Next Chapter uses Supabase PostgreSQL. This document describes the schema/migrat
 | 11 | `20261209090000_attendance_management.sql` | Attendance sessions, per-session records, audit history, attendance RLS. |
 | 12 | `20261210090000_timetable.sql` | `timetable_entries` (one row per period), teacher access helper and RLS. |
 | 13 | `20261211090000_study_materials.sql` | `study_materials` for class/section learning resources, teacher-assignment helpers, RLS. |
+| 14 | `20261212090000_homeworks.sql` | `homeworks` and `homework_submissions` with attachments, review feedback and RLS. |
 
 Applied migrations are immutable. Corrections/additions must be new timestamped migrations.
 
@@ -92,6 +93,13 @@ Tenant rule: school-owned rows carry `school_id`. Client input must never be tru
 - `study_materials`: published learning content for one school/year/class (optionally section/subject/teacher). `material_type` is `document | video | link | note`. Uploaded files store `storage_path`/metadata in the private `learning-resources` bucket; links store `external_url`; notes require `description`. `published_at` is null for drafts.
 - RLS: school managers full access; teachers can read assigned-class material and manage their own rows for assigned classes; students/verified guardians read only published rows for the enrolled/linked class+section.
 - Helpers: `current_teacher_id(target_school_id)`, `current_teacher_has_assignment(target_school_id, target_class_id, target_section_id, target_academic_year_id)`.
+
+### Homework
+- `homeworks`: a teacher or school manager sets homework for one school/year/class (optionally section/subject/teacher) with required instructions, optional due date and one optional private attachment. `published_at` is null for drafts.
+- `homework_submissions`: one row per homework and student. Students submit text and/or one attachment; teachers record review feedback and mark the row `reviewed`. A submission must contain text or an attachment. Unique on `(homework_id, student_id)`.
+- RLS: managers full access; teachers read homework for assigned classes, manage their own homework and review submissions for assigned classes; students read published homework for their enrolled class/section and manage their own submission until reviewed; guardians read published homework and submissions for verified linked children.
+- Attachments and submissions live in the private `learning-resources` bucket and are served only through server-minted signed URLs after a caller-scoped RLS lookup (`/files/homework/[id]`, `/files/homework-submission/[id]`).
+
 ### Guardians / parent portal
 - `guardians`, `student_guardians`: guardian records and verified guardian-student links (many-to-many).
 - `school_announcements`: school-scoped announcements (audience metadata).
@@ -178,6 +186,7 @@ Local verification performed (2026-12-09):
 - `supabase db reset` applied every migration (including `20261208140000_rls_assignment_scope.sql` and `20261208150000_rls_disabled_roles.sql`) plus `supabase/seed.sql`.
 - `20261211090000_study_materials.sql` was originally applied directly to the running local DB during development; a clean `supabase db reset` is still required as a final Goal 7 gate. Study-material RLS verification was rerun as `authenticated` (not superuser) and passed: admin sees drafts, teacher/student/parent see published only, teacher create limited to assigned class, unassigned/student inserts rejected, parent update 0.
 - Study-material Playwright coverage (`tests/e2e/study-materials.spec.ts`) passed: admin publish + draft, document upload and signed download, role visibility, route guards, unknown-material 404.
+- Homework RLS and Playwright coverage passed (2026-12-12): admin drafts, role visibility, assigned-class create, student submission rules, teacher review lock, guardian read, signed downloads and route guards.
 - SQL/RLS checks executed as `authenticated` for teacher assignment scope, parent verified links, student self-access, school-admin access, and platform-admin cross-school access. Each check was repeated after setting `user_roles.disabled_at`; all access dropped as expected.
 - Playwright suite: 23 tests passed against the local stack (auth, role portals, parent portal, student directory, account management and profile pages).
 
