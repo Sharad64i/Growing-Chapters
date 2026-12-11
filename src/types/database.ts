@@ -664,6 +664,10 @@ export type Database = {
         Args: { target_student_id: string };
         Returns: boolean;
       };
+      is_teacher_assigned_to_student: {
+        Args: { target_student_id: string };
+        Returns: boolean;
+      };
       can_manage_school: {
         Args: { target_school_id: string };
         Returns: boolean;

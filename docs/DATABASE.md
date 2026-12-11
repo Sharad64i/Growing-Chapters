@@ -100,6 +100,11 @@ Tenant rule: school-owned rows carry `school_id`. Client input must never be tru
 - RLS: managers full access; teachers read homework for assigned classes, manage their own homework and review submissions for assigned classes; students read published homework for their enrolled class/section and manage their own submission until reviewed; guardians read published homework and submissions for verified linked children.
 - Attachments and submissions live in the private `learning-resources` bucket and are served only through server-minted signed URLs after a caller-scoped RLS lookup (`/files/homework/[id]`, `/files/homework-submission/[id]`).
 
+### Evaluations
+- Reuses `student_feedback` (no new table): staff record structured feedback with a category (`academic | general | attendance | report`), title, body and a shared/staff-only flag. The legacy `behaviour` category remains in the table constraint but is not offered in the UI; confidential behaviour/wellbeing notes are deferred to Goal 16.
+- RLS: managers full access; teachers manage feedback for students they are assigned to; students and verified guardians read shared (`visible_to_parent = true`) entries only. Students and guardians cannot insert or update feedback.
+- UI: `/dashboard/{administrator,teacher}/evaluations` capture and manage feedback; `/dashboard/{student,parent}/evaluations` read shared feedback.
+
 ### Guardians / parent portal
 - `guardians`, `student_guardians`: guardian records and verified guardian-student links (many-to-many).
 - `school_announcements`: school-scoped announcements (audience metadata).
@@ -187,6 +192,7 @@ Local verification performed (2026-12-09):
 - `20261211090000_study_materials.sql` was originally applied directly to the running local DB during development; a clean `supabase db reset` is still required as a final Goal 7 gate. Study-material RLS verification was rerun as `authenticated` (not superuser) and passed: admin sees drafts, teacher/student/parent see published only, teacher create limited to assigned class, unassigned/student inserts rejected, parent update 0.
 - Study-material Playwright coverage (`tests/e2e/study-materials.spec.ts`) passed: admin publish + draft, document upload and signed download, role visibility, route guards, unknown-material 404.
 - Homework RLS and Playwright coverage passed (2026-12-12): admin drafts, role visibility, assigned-class create, student submission rules, teacher review lock, guardian read, signed downloads and route guards.
+- Evaluation RLS and Playwright coverage passed (2026-12-12): admin sees all feedback, teacher scoped to assigned students, shared-only student/guardian reads, student/parent write attempts rejected, admin edit and cleanup.
 - SQL/RLS checks executed as `authenticated` for teacher assignment scope, parent verified links, student self-access, school-admin access, and platform-admin cross-school access. Each check was repeated after setting `user_roles.disabled_at`; all access dropped as expected.
 - Playwright suite: 23 tests passed against the local stack (auth, role portals, parent portal, student directory, account management and profile pages).
 

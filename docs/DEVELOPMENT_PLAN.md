@@ -154,7 +154,7 @@ The goal is a trustworthy authenticated vertical slice, not more screens.
 - [x] Attendance summaries for student, section, and school.
 - [x] Study material publishing (teacher/admin upload/link/note, student/parent read, signed downloads) - migration, role-scoped RLS proof and Playwright coverage complete.
 - [x] Homework/assignment publish, submission, and teacher review workflow. (local: `homeworks`/`homework_submissions`, private attachments, teacher review, signed downloads, RLS proof and Playwright coverage complete)
-- [ ] Evaluation/feedback capture beyond existing read-only parent/student views.
+- [x] Evaluation/feedback capture beyond existing read-only parent/student views. (local: reuses `student_feedback`, admin/teacher capture, shared vs staff-only, student/guardian read, RLS proof and Playwright coverage)
 ### Days 10–11 — assessments and gradebook
 
 - Assessment definitions, grade scales, and weightings.
@@ -266,7 +266,7 @@ The goal is a trustworthy authenticated vertical slice, not more screens.
 | 3 | Students | The core record the product is built around. |
 | 4 | Teachers | Needed for classes, assessment, and feedback. |
 | 5 | Parents | Needed for the family experience. |
-| 6 | Academics | Timetable, attendance, study material, and homework done locally; evaluation in progress. |
+| 6 | Academics | Timetable, attendance, study material, homework and evaluations done locally (Goal 7). |
 | 7 | Examinations | Assessment and reports. |
 | 8 | Assignments | Daily teaching workflow. |
 | 9 | Analytics | Cross-domain insight. |

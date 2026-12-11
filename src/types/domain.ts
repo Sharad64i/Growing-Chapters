@@ -65,6 +65,7 @@ export const DASHBOARD_ROUTE_SEGMENTS = [
   "timetable",
   "study-materials",
   "homework",
+  "evaluations",
 ] as const;
 
 export type ModuleStatus = "foundation" | "planned" | "in_progress";
