@@ -299,6 +299,28 @@ export type TimetableEntryWithRelations = TimetableEntryRow & {
   academicYearName: string;
 };
 
+export type StudyMaterialType = "document" | "video" | "link" | "note";
+
+export type StudyMaterialRow = Timestamped & {
+  school_id: string;
+  academic_year_id: string;
+  class_id: string;
+  section_id: string | null;
+  subject_id: string | null;
+  teacher_id: string | null;
+  title: string;
+  description: string | null;
+  material_type: StudyMaterialType;
+  storage_path: string | null;
+  file_name: string | null;
+  file_size: number | null;
+  mime_type: string | null;
+  external_url: string | null;
+  published_at: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
 export type GuardianRow = Timestamped & {
   school_id: string;
   user_id: string | null;
@@ -552,6 +574,11 @@ export type Database = {
         InsertOf<TimetableEntryRow>,
         Partial<TimetableEntryRow>
       >;
+      study_materials: Table<
+        StudyMaterialRow,
+        InsertOf<StudyMaterialRow>,
+        Partial<StudyMaterialRow>
+      >;
       student_results: Table<
         StudentResultRow,
         InsertOf<StudentResultRow>,
@@ -590,6 +617,10 @@ export type Database = {
         Args: { target_student_id: string };
         Returns: boolean;
       };
+      can_manage_school: {
+        Args: { target_school_id: string };
+        Returns: boolean;
+      };
       can_view_user: {
         Args: { target_user_id: string };
         Returns: boolean;
@@ -601,6 +632,19 @@ export type Database = {
           target_class_id: string;
           target_section_id: string | null;
           target_subject_id: string;
+          target_academic_year_id: string;
+        };
+        Returns: boolean;
+      };
+      current_teacher_id: {
+        Args: { target_school_id: string };
+        Returns: string | null;
+      };
+      current_teacher_has_assignment: {
+        Args: {
+          target_school_id: string;
+          target_class_id: string;
+          target_section_id: string | null;
           target_academic_year_id: string;
         };
         Returns: boolean;

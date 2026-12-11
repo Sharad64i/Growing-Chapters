@@ -152,7 +152,7 @@ The goal is a trustworthy authenticated vertical slice, not more screens.
 - [x] Daily attendance register for a section.
 - [x] Attendance corrections with reason and audit.
 - [x] Attendance summaries for student, section, and school.
-- [~] Study material publishing (teacher/admin upload/link/note, student/parent read, signed downloads) - code/migration local, role-scoped verification pending.
+- [x] Study material publishing (teacher/admin upload/link/note, student/parent read, signed downloads) - migration, role-scoped RLS proof and Playwright coverage complete.
 - [ ] Homework/assignment publish, submission, and teacher review workflow.
 - [ ] Evaluation/feedback capture beyond existing read-only parent/student views.
 ### Days 10–11 — assessments and gradebook

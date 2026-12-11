@@ -176,7 +176,8 @@ Manual/RLS verification minimum:
 
 Local verification performed (2026-12-09):
 - `supabase db reset` applied every migration (including `20261208140000_rls_assignment_scope.sql` and `20261208150000_rls_disabled_roles.sql`) plus `supabase/seed.sql`.
-- `20261211090000_study_materials.sql` was applied directly to the running local DB during development; rerun `supabase db reset` (or apply migrations in order) before relying on a clean local state. Study-material RLS verification must run as `authenticated` (not superuser).
+- `20261211090000_study_materials.sql` was originally applied directly to the running local DB during development; a clean `supabase db reset` is still required as a final Goal 7 gate. Study-material RLS verification was rerun as `authenticated` (not superuser) and passed: admin sees drafts, teacher/student/parent see published only, teacher create limited to assigned class, unassigned/student inserts rejected, parent update 0.
+- Study-material Playwright coverage (`tests/e2e/study-materials.spec.ts`) passed: admin publish + draft, document upload and signed download, role visibility, route guards, unknown-material 404.
 - SQL/RLS checks executed as `authenticated` for teacher assignment scope, parent verified links, student self-access, school-admin access, and platform-admin cross-school access. Each check was repeated after setting `user_roles.disabled_at`; all access dropped as expected.
 - Playwright suite: 23 tests passed against the local stack (auth, role portals, parent portal, student directory, account management and profile pages).
 

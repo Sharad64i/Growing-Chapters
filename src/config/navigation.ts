@@ -76,6 +76,7 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
           { label: "Academics", href: "/academics", icon: BookOpen },
           { label: "Attendance", href: "/attendance", icon: CalendarCheck },
           { label: "Timetable", href: "/timetable", icon: CalendarDays },
+          { label: "Study material", href: "/study-materials", icon: FileText },
         ],
       },
       {
@@ -129,6 +130,7 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
           { label: "My students", href: "/students", icon: Users },
           { label: "Attendance", href: "/attendance", icon: CalendarCheck },
           { label: "Timetable", href: "/timetable", icon: CalendarDays },
+          { label: "Study material", href: "/study-materials", icon: FileText },
           { label: "Academics", href: "/academics", icon: BookOpen },
           { label: "Assignments", href: "/assignments", icon: ClipboardList },
           { label: "Examinations", href: "/examinations", icon: Award },
@@ -176,6 +178,7 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
           { label: "Academics", href: "/academics", icon: BookOpen },
           { label: "Attendance", href: "/attendance", icon: CalendarCheck },
           { label: "Timetable", href: "/timetable", icon: CalendarDays },
+          { label: "Study material", href: "/study-materials", icon: FileText },
           { label: "Assignments", href: "/assignments", icon: ClipboardList },
           { label: "Examinations", href: "/examinations", icon: Award },
           { label: "Learning roadmap", href: "/learning", icon: Compass },
@@ -226,6 +229,7 @@ export const roleConfigs: Record<DashboardRole, RoleConfig> = {
           { label: "Calendar", href: "/academics", icon: CalendarDays },
           { label: "Attendance", href: "/attendance", icon: CalendarCheck },
           { label: "Timetable", href: "/timetable", icon: CalendarDays },
+          { label: "Study material", href: "/study-materials", icon: FileText },
         ],
       },
       {

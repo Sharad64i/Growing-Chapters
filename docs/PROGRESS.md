@@ -65,9 +65,8 @@ This file tracks what is actually implemented in the codebase. It complements `d
 - Last-login is derived from Supabase Auth activity, not stored in app tables.
 - Student activation is admin invite/link only (no self-serve activation reconciliation).
 - Goal 7 Part 2 Timetable: implemented locally and pushed (66c2269); migration + RLS + admin CRUD + teacher/student/parent read views + Playwright coverage.
-- Goal 7 Part 3 Study material: implemented locally (migration 20261211090000_study_materials.sql, RLS, signed download route, admin/teacher/student/parent pages). Local migration applied; role-scoped SQL/browser verification pending; not committed yet.
+- Goal 7 Part 3 Study material: complete and verified (migration 20261211090000_study_materials.sql, RLS, signed download route, admin/teacher/student/parent pages, Playwright coverage). Role-scoped RLS proof: admin sees drafts, teacher/student/parent see published only, teacher create limited to assigned class, unassigned/student inserts rejected, parent update 0. Signed download returns the private file through the server route.
 - Goal 7 remaining: Part 4 Homework (replace legacy `student_assignments` read surface), Part 5 Evaluation (teacher feedback/marks; behaviour/confidential notes deferred to Goal 16). Exam scheduling, meeting schedules, notification center still placeholders.
-- Study-material RLS/storage download path needs a role-scoped SQL + browser verification pass before treating as complete.
 - Bulk student import.
 
 ## Not implemented yet
@@ -78,12 +77,13 @@ This file tracks what is actually implemented in the codebase. It complements `d
 ## Verification (latest implementation passes)
 - `npx tsc --noEmit` ✅
 - `npm run lint` ✅
-- `npm test` ✅ (10 files, 67 tests)
+- `npm test` ✅ (12 files, 78 tests)
 - `npm run build` ✅
+- `npx playwright test tests/e2e/study-materials.spec.ts` ✅ (9 tests: admin publish/draft, document upload + signed download, student/parent/teacher visibility, route guards, 404)
 
-## Verification note (2026-12-11)
+## Verification note (2026-12-12)
 - Timetable fix commit 66c2269 pushed to origin/main.
-- Study material code is present locally (uncommitted) and migration 20261211090000_study_materials.sql was applied to the local Supabase DB; role-scoped RLS verification must be rerun with `set local role authenticated` before calling it verified.
+- Study-material RLS re-verified as `authenticated` (not superuser) on the local Supabase DB; Playwright passes against the dev server on port 3010.
 
 ## Notes
 - Do not expose service-role credentials to the browser.

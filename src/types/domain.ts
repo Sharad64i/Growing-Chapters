@@ -60,7 +60,11 @@ export const DASHBOARD_MODULE_KEYS = MODULE_KEYS.filter(
  * intentionally absent from `MODULE_KEYS`; the proxy still has to accept them
  * instead of treating them as unknown modules.
  */
-export const DASHBOARD_ROUTE_SEGMENTS = ["attendance", "timetable"] as const;
+export const DASHBOARD_ROUTE_SEGMENTS = [
+  "attendance",
+  "timetable",
+  "study-materials",
+] as const;
 
 export type ModuleStatus = "foundation" | "planned" | "in_progress";
 
