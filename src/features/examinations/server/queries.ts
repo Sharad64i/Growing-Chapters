@@ -4,10 +4,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getSchoolClient } from "@/lib/school-context";
 import { getVerifiedLinkedStudent } from "@/features/parents/server/queries";
+import {
+  gradeForPercentage,
+  percentageOf,
+  resultStatus,
+  type ExamResultStatus,
+} from "@/features/examinations/grades";
 import type {
   AcademicYearRow,
   ClassRow,
   Database,
+  ExamMarkRow,
   ExamRow,
   ExamScheduleRow,
   ExamType,
@@ -19,7 +26,7 @@ import type {
   TeacherRow,
 } from "@/types/database";
 
-export type { ExamRow, ExamScheduleRow };
+export type { ExamMarkRow, ExamRow, ExamScheduleRow };
 
 export type ExamOptionSet = {
   years: AcademicYearRow[];
@@ -67,6 +74,51 @@ export type StudentExamScheduleResult = {
 export type TeacherExamScheduleResult = {
   teacher: TeacherRow;
   schedules: ExamScheduleWithRelations[];
+};
+
+export type ExamMarkEntry = {
+  student: StudentRow;
+  mark: ExamMarkRow | null;
+};
+
+export type ExamMarksheet = {
+  exam: ExamWithRelations;
+  schedule: ExamScheduleWithRelations;
+  entries: ExamMarkEntry[];
+  enteredCount: number;
+  absentCount: number;
+  studentCount: number;
+};
+
+export type ExamMarkCount = {
+  entered: number;
+  absent: number;
+};
+
+export type ExamResultPaper = {
+  scheduleId: string;
+  subjectName: string;
+  subjectCode: string;
+  examDate: string;
+  maxMarks: number;
+  passingMarks: number | null;
+  marks: number | null;
+  isAbsent: boolean;
+  remarks: string | null;
+  percentage: number | null;
+  grade: string | null;
+  status: ExamResultStatus;
+};
+
+export type ExamResultSummary = {
+  exam: ExamWithRelations;
+  papers: ExamResultPaper[];
+  obtained: number;
+  maximum: number;
+  percentage: number | null;
+  grade: string | null;
+  status: ExamResultStatus;
+  absentCount: number;
 };
 
 type ExamLookups = {
@@ -447,4 +499,243 @@ export async function listStudentExamResults(
     .limit(50);
 
   return data ?? [];
+}
+
+export async function getExamMarksheet(
+  examId: string,
+  scheduleId: string,
+): Promise<ExamMarksheet | null> {
+  const { supabase, schoolId } = await getSchoolClient();
+  const detail = await getExamDetail(examId);
+
+  if (!detail) return null;
+
+  const schedule = detail.schedules.find((row) => row.id === scheduleId);
+
+  if (!schedule) return null;
+
+  let studentsQuery = supabase
+    .from("students")
+    .select("*")
+    .eq("school_id", schoolId)
+    .eq("class_id", schedule.class_id)
+    .is("deleted_at", null)
+    .order("first_name", { ascending: true })
+    .order("last_name", { ascending: true });
+
+  if (schedule.section_id) {
+    studentsQuery = studentsQuery.eq("section_id", schedule.section_id);
+  }
+
+  const [studentsResult, marksResult] = await Promise.all([
+    studentsQuery,
+    supabase
+      .from("exam_marks")
+      .select("*")
+      .eq("school_id", schoolId)
+      .eq("exam_schedule_id", scheduleId),
+  ]);
+
+  const marksByStudent = new Map(
+    ((marksResult.data ?? []) as ExamMarkRow[]).map((mark) => [
+      mark.student_id,
+      mark,
+    ]),
+  );
+
+  const entries: ExamMarkEntry[] = ((studentsResult.data ?? []) as StudentRow[]).map(
+    (student) => ({
+      student,
+      mark: marksByStudent.get(student.id) ?? null,
+    }),
+  );
+
+  const enteredCount = entries.filter((entry) => entry.mark !== null).length;
+  const absentCount = entries.filter((entry) => entry.mark?.is_absent).length;
+
+  return {
+    exam: detail.exam,
+    schedule,
+    entries,
+    enteredCount,
+    absentCount,
+    studentCount: entries.length,
+  };
+}
+
+export async function getExamMarkCounts(
+  scheduleIds: string[],
+): Promise<Map<string, ExamMarkCount>> {
+  const counts = new Map<string, ExamMarkCount>();
+
+  if (scheduleIds.length === 0) return counts;
+
+  const { supabase, schoolId } = await getSchoolClient();
+
+  const { data } = await supabase
+    .from("exam_marks")
+    .select("exam_schedule_id, is_absent")
+    .eq("school_id", schoolId)
+    .in("exam_schedule_id", scheduleIds);
+
+  for (const row of data ?? []) {
+    const current = counts.get(row.exam_schedule_id) ?? {
+      entered: 0,
+      absent: 0,
+    };
+    current.entered += 1;
+    if (row.is_absent) current.absent += 1;
+    counts.set(row.exam_schedule_id, current);
+  }
+
+  return counts;
+}
+
+export async function getStudentExamResults(
+  studentId: string,
+): Promise<ExamResultSummary[]> {
+  const { supabase, schoolId } = await getSchoolClient();
+  const enrollment = await findActiveEnrollment(supabase, schoolId, studentId);
+
+  if (!enrollment) return [];
+
+  const { data: examRows } = await supabase
+    .from("exams")
+    .select("*")
+    .eq("school_id", schoolId)
+    .eq("academic_year_id", enrollment.academic_year_id)
+    .not("published_at", "is", null)
+    .order("starts_on", { ascending: false });
+
+  const exams = (examRows ?? []) as ExamRow[];
+
+  if (exams.length === 0) return [];
+
+  let scheduleQuery = supabase
+    .from("exam_schedules")
+    .select("*")
+    .eq("school_id", schoolId)
+    .eq("academic_year_id", enrollment.academic_year_id)
+    .eq("class_id", enrollment.class_id)
+    .in(
+      "exam_id",
+      exams.map((exam) => exam.id),
+    );
+
+  if (enrollment.section_id) {
+    scheduleQuery = scheduleQuery.or(
+      `section_id.is.null,section_id.eq.${enrollment.section_id}`,
+    );
+  }
+
+  const { data: scheduleRows } = await scheduleQuery;
+  const schedules = (scheduleRows ?? []) as ExamScheduleRow[];
+
+  if (schedules.length === 0) return [];
+
+  const { data: markRows } = await supabase
+    .from("exam_marks")
+    .select("*")
+    .eq("school_id", schoolId)
+    .eq("student_id", studentId)
+    .in(
+      "exam_schedule_id",
+      schedules.map((schedule) => schedule.id),
+    );
+
+  const marksBySchedule = new Map(
+    ((markRows ?? []) as ExamMarkRow[]).map((mark) => [
+      mark.exam_schedule_id,
+      mark,
+    ]),
+  );
+
+  const lookups = await loadExamLookups(supabase, schoolId);
+  const summaries: ExamResultSummary[] = [];
+
+  for (const exam of exams) {
+    const examSchedules = schedules.filter(
+      (schedule) => schedule.exam_id === exam.id,
+    );
+
+    const papers: ExamResultPaper[] = examSchedules.map((schedule) => {
+      const mark = marksBySchedule.get(schedule.id) ?? null;
+      const subject = lookups.subjects.get(schedule.subject_id);
+      const percentage = percentageOf(
+        mark?.marks_obtained ?? null,
+        schedule.max_marks,
+      );
+
+      return {
+        scheduleId: schedule.id,
+        subjectName: subject?.name ?? "Subject",
+        subjectCode: subject?.code ?? "—",
+        examDate: schedule.exam_date,
+        maxMarks: schedule.max_marks,
+        passingMarks: schedule.passing_marks,
+        marks: mark?.marks_obtained ?? null,
+        isAbsent: mark?.is_absent ?? false,
+        remarks: mark?.remarks ?? null,
+        percentage,
+        grade: gradeForPercentage(percentage),
+        status: resultStatus({
+          isAbsent: mark?.is_absent ?? false,
+          marks: mark?.marks_obtained ?? null,
+          passingMarks: schedule.passing_marks,
+        }),
+      };
+    });
+
+    if (!papers.some((paper) => paper.status !== "pending")) continue;
+
+    const obtained = papers.reduce(
+      (total, paper) => total + (paper.marks ?? 0),
+      0,
+    );
+    const maximum = papers.reduce(
+      (total, paper) => total + paper.maxMarks,
+      0,
+    );
+    const percentage = percentageOf(obtained, maximum);
+    const absentCount = papers.filter((paper) => paper.isAbsent).length;
+    const status: ExamResultStatus =
+      absentCount === papers.length
+        ? "absent"
+        : papers.some(
+              (paper) =>
+                paper.status === "fail" || paper.status === "absent",
+            )
+          ? "fail"
+          : papers.some((paper) => paper.status === "pending")
+            ? "pending"
+            : "pass";
+
+    summaries.push({
+      exam: {
+        ...exam,
+        academicYearName:
+          lookups.years.get(exam.academic_year_id)?.name ?? "Academic year",
+        scheduleCount: examSchedules.length,
+      },
+      papers,
+      obtained,
+      maximum,
+      percentage,
+      grade: gradeForPercentage(percentage),
+      status,
+      absentCount,
+    });
+  }
+
+  return summaries;
+}
+
+export async function getParentExamResults(
+  studentId: string,
+): Promise<ExamResultSummary[]> {
+  const verified = await getVerifiedLinkedStudent(studentId);
+
+  if (!verified) return [];
+
+  return getStudentExamResults(verified.student.id);
 }

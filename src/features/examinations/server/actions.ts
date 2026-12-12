@@ -7,6 +7,7 @@ import {
   examScheduleSchema,
   examSchema,
 } from "@/features/examinations/schemas/examination";
+import { examMarkEntrySchema } from "@/features/examinations/schemas/exam-mark";
 import { getSchoolClient, type SchoolClient } from "@/lib/school-context";
 import { errorState, formValues, successState, type FormState } from "@/lib/form-state";
 import { rolesCan } from "@/lib/auth/permissions";
@@ -19,7 +20,7 @@ const PATHS = {
   parent: "/dashboard/parent/examinations",
 } as const;
 
-function revalidateExams(examId?: string) {
+function revalidateExams(examId?: string, scheduleId?: string) {
   for (const path of Object.values(PATHS)) {
     revalidatePath(path);
   }
@@ -27,6 +28,15 @@ function revalidateExams(examId?: string) {
   if (examId) {
     revalidatePath(`${PATHS.administrator}/${examId}`);
     revalidatePath(`${PATHS.administrator}/${examId}/edit`);
+  }
+
+  if (examId && scheduleId) {
+    revalidatePath(
+      `${PATHS.administrator}/${examId}/schedules/${scheduleId}/marks`,
+    );
+    revalidatePath(
+      `${PATHS.teacher}/${examId}/schedules/${scheduleId}/marks`,
+    );
   }
 }
 
@@ -540,6 +550,210 @@ export async function deleteExamScheduleAction(
     return errorState("Could not delete the exam paper.");
   }
 
-  revalidateExams(examId);
+  revalidateExams(examId, scheduleId);
   return successState("Exam paper deleted.");
+}
+
+async function teacherCanMarkSchedule(
+  client: SchoolClient,
+  schedule: ExamScheduleRow,
+): Promise<boolean> {
+  const { data: teacher } = await client.supabase
+    .from("teachers")
+    .select("id")
+    .eq("school_id", client.schoolId)
+    .eq("user_id", client.context.user.id)
+    .maybeSingle();
+
+  if (!teacher) return false;
+
+  const { data: assignments } = await client.supabase
+    .from("teacher_class_assignments")
+    .select("*")
+    .eq("school_id", client.schoolId)
+    .eq("teacher_id", teacher.id)
+    .eq("class_id", schedule.class_id)
+    .eq("academic_year_id", schedule.academic_year_id);
+
+  return (assignments ?? []).some(
+    (assignment) =>
+      assignment.section_id === null ||
+      schedule.section_id === null ||
+      assignment.section_id === schedule.section_id,
+  );
+}
+
+/**
+ * Marks entry is open to school managers and to teachers assigned to the
+ * paper's class/section. The teacher check mirrors the RLS policy so users get
+ * a readable error instead of a silent RLS failure.
+ */
+export async function saveExamMarksAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const client = await getSchoolClient();
+  const canManage = rolesCan(client.context.dashboardRoles, "academics.manage");
+
+  const examId = String(formData.get("exam_id") ?? "").trim();
+  const scheduleId = String(formData.get("schedule_id") ?? "").trim();
+
+  if (!examId || !scheduleId) {
+    return errorState("Missing exam paper reference.");
+  }
+
+  const { data: scheduleData } = await client.supabase
+    .from("exam_schedules")
+    .select("*")
+    .eq("school_id", client.schoolId)
+    .eq("id", scheduleId)
+    .eq("exam_id", examId)
+    .maybeSingle();
+
+  const schedule = (scheduleData ?? null) as ExamScheduleRow | null;
+
+  if (!schedule) {
+    return errorState("That exam paper could not be found.");
+  }
+
+  if (!canManage && !(await teacherCanMarkSchedule(client, schedule))) {
+    return errorState(
+      "You can only enter marks for classes you are assigned to.",
+    );
+  }
+
+  let studentsQuery = client.supabase
+    .from("students")
+    .select("*")
+    .eq("school_id", client.schoolId)
+    .eq("class_id", schedule.class_id)
+    .is("deleted_at", null);
+
+  if (schedule.section_id) {
+    studentsQuery = studentsQuery.eq("section_id", schedule.section_id);
+  }
+
+  const [{ data: studentRows }, { data: existingRows }] = await Promise.all([
+    studentsQuery,
+    client.supabase
+      .from("exam_marks")
+      .select("student_id")
+      .eq("school_id", client.schoolId)
+      .eq("exam_schedule_id", scheduleId),
+  ]);
+
+  const students = studentRows ?? [];
+  const studentIds = new Set(students.map((student) => student.id));
+  const existingIds = new Set(
+    (existingRows ?? []).map((row) => row.student_id),
+  );
+
+  const upserts: {
+    school_id: string;
+    exam_schedule_id: string;
+    student_id: string;
+    marks_obtained: number | null;
+    is_absent: boolean;
+    remarks: string | null;
+    recorded_by: string;
+    updated_by: string;
+  }[] = [];
+  const deletions: string[] = [];
+
+  for (const student of students) {
+    if (!formData.has(`marks_${student.id}`)) continue;
+
+    const parsed = examMarkEntrySchema.safeParse({
+      student_id: student.id,
+      marks_obtained: formData.get(`marks_${student.id}`),
+      is_absent: formData.get(`absent_${student.id}`),
+      remarks: formData.get(`remarks_${student.id}`),
+    });
+
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return errorState(
+        `${student.first_name} ${student.last_name}: ${
+          issue?.message ?? "Enter valid marks."
+        }`,
+      );
+    }
+
+    const entry = parsed.data;
+
+    if (!studentIds.has(entry.student_id)) {
+      return errorState("One of the selected students is not in this paper.");
+    }
+
+    if (
+      entry.marks_obtained !== null &&
+      entry.marks_obtained > schedule.max_marks
+    ) {
+      return errorState(
+        `${student.first_name} ${student.last_name}: marks cannot exceed ${schedule.max_marks}.`,
+      );
+    }
+
+    const isBlank = entry.marks_obtained === null && !entry.is_absent;
+
+    if (isBlank) {
+      if (existingIds.has(student.id)) {
+        deletions.push(student.id);
+      }
+      continue;
+    }
+
+    upserts.push({
+      school_id: client.schoolId,
+      exam_schedule_id: scheduleId,
+      student_id: student.id,
+      marks_obtained: entry.is_absent ? null : entry.marks_obtained,
+      is_absent: entry.is_absent,
+      remarks: entry.remarks,
+      recorded_by: client.context.user.id,
+      updated_by: client.context.user.id,
+    });
+  }
+
+  if (upserts.length === 0 && deletions.length === 0) {
+    return errorState("Enter marks for at least one student.");
+  }
+
+  if (upserts.length > 0) {
+    const { error } = await client.supabase
+      .from("exam_marks")
+      .upsert(upserts, {
+        onConflict: "school_id,exam_schedule_id,student_id",
+      });
+
+    if (error) {
+      console.error("[examinations] Save marks failed", error.code);
+      return errorState(
+        error.code === "23514"
+          ? "Marks must be zero or more and cannot exceed the paper maximum."
+          : error.code === "23503"
+            ? "One of the selected students is not enrolled in this paper."
+            : error.code === "42501"
+              ? "You do not have permission to save marks for this paper."
+              : "Could not save the marks.",
+      );
+    }
+  }
+
+  if (deletions.length > 0) {
+    const { error } = await client.supabase
+      .from("exam_marks")
+      .delete()
+      .eq("school_id", client.schoolId)
+      .eq("exam_schedule_id", scheduleId)
+      .in("student_id", deletions);
+
+    if (error) {
+      console.error("[examinations] Clear marks failed", error.code);
+      return errorState("Could not clear the selected marks.");
+    }
+  }
+
+  revalidateExams(examId, scheduleId);
+  return successState("Marks saved.");
 }

@@ -7,7 +7,11 @@ import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { ExamScheduleList } from "@/features/examinations/components/exam-schedule-list";
-import { getParentExamSchedules } from "@/features/examinations/server/queries";
+import { ExamResults } from "@/features/examinations/components/exam-results";
+import {
+  getParentExamResults,
+  getParentExamSchedules,
+} from "@/features/examinations/server/queries";
 import {
   getParentPortalContext,
   listResultsForStudent,
@@ -25,20 +29,23 @@ export default async function ParentExaminationsPage() {
 
   const summaries = await Promise.all(
     children.map(async (student) => {
-      const [items, scheduleResult] = await Promise.all([
+      const [items, scheduleResult, examResults] = await Promise.all([
         listResultsForStudent(student.id),
         getParentExamSchedules(student.id),
+        getParentExamResults(student.id),
       ]);
 
       return {
         student,
         items,
         schedules: scheduleResult?.schedules ?? [],
+        examResults,
       };
     }),
   );
 
   const hasSchedules = summaries.some((summary) => summary.schedules.length > 0);
+  const hasResults = summaries.some((summary) => summary.examResults.length > 0);
 
   return (
     <div className="space-y-6">
@@ -90,6 +97,46 @@ export default async function ParentExaminationsPage() {
                     schedules={schedules}
                     showClassName={false}
                   />
+                </div>
+              ))}
+          </div>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Exam results"
+        description="Published marks, percentage and grade for each child's scheduled exams."
+      >
+        {summaries.length === 0 ? (
+          <EmptyState
+            icon={GraduationCap}
+            title="No linked children"
+            description="Once your account is linked to a child, their exam results will appear here."
+          />
+        ) : !hasResults ? (
+          <EmptyState
+            icon={GraduationCap}
+            title="No exam results published"
+            description="Results appear here once the school publishes an exam and teachers enter marks."
+          />
+        ) : (
+          <div className="space-y-8">
+            {summaries
+              .filter((summary) => summary.examResults.length > 0)
+              .map(({ student, examResults }) => (
+                <div key={student.id} className="space-y-3">
+                  <div>
+                    <h3 className="font-heading text-base font-semibold text-foreground">
+                      {student.first_name} {student.last_name}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {student.className ?? "Class not assigned"}
+                      {student.sectionName
+                        ? ` · Section ${student.sectionName}`
+                        : ""}
+                    </p>
+                  </div>
+                  <ExamResults summaries={examResults} />
                 </div>
               ))}
           </div>

@@ -262,6 +262,49 @@ test.describe.serial("examinations", () => {
     await expect(page.getByText("Published", { exact: true }).first()).toBeVisible();
   });
 
+  test("admin enters marks for the published exam", async ({ page }) => {
+    await signIn(page, "admin@nextchapter.test", /\/dashboard\/administrator$/);
+    await openTestExam(page);
+    await page.waitForLoadState("networkidle");
+
+    const mathRow = page
+      .getByRole("row")
+      .filter({ hasText: "Mathematics" })
+      .first();
+    await mathRow.getByRole("link", { name: "Enter marks" }).click();
+    await page.waitForURL(/\/marks$/);
+    await expect(
+      page.getByRole("heading", { name: "Enter exam marks" }),
+    ).toBeVisible();
+    await page.getByLabel("Marks for Maya Sharma", { exact: true }).fill("72");
+    await page.getByRole("button", { name: "Save marks" }).click();
+    await expect(page.getByText("Marks saved.")).toBeVisible();
+
+    await page.getByRole("link", { name: "Back to exam" }).click();
+    await expect(
+      page.getByRole("heading", { name: examName, exact: true }),
+    ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    const scienceRow = page
+      .getByRole("row")
+      .filter({ hasText: "Science" })
+      .first();
+    await scienceRow.getByRole("link", { name: "Enter marks" }).click();
+    await page.waitForURL(/\/marks$/);
+    const scienceForm = page
+      .locator("form")
+      .filter({ hasText: "Science · Class 8" });
+    await expect(
+      page.getByRole("heading", { name: "Enter exam marks" }),
+    ).toBeVisible();
+    await scienceForm
+      .getByLabel("Marks for Maya Sharma", { exact: true })
+      .fill("60");
+    await scienceForm.getByRole("button", { name: "Save marks" }).click();
+    await expect(scienceForm.getByText("Marks saved.")).toBeVisible();
+  });
+
   test("teacher sees papers for their assigned class", async ({ page }) => {
     await signIn(page, "teacher@nextchapter.test", /\/dashboard\/teacher$/);
     await page.goto("/dashboard/teacher/examinations");
@@ -273,6 +316,29 @@ test.describe.serial("examinations", () => {
     await expect(page.getByText(examName).first()).toBeVisible();
     await expect(page.getByText("Mathematics").first()).toBeVisible();
     await expect(page.getByText("E2E Hall", { exact: true }).first()).toBeVisible();
+  });
+
+  test("teacher updates marks for an assigned paper", async ({ page }) => {
+    await signIn(page, "teacher@nextchapter.test", /\/dashboard\/teacher$/);
+    await page.goto("/dashboard/teacher/examinations");
+    await expect(
+      page.getByRole("heading", { name: "Exam timetable" }),
+    ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    const mathRow = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("link", { name: "Enter marks" }) })
+      .filter({ hasText: "Mathematics" })
+      .first();
+    await mathRow.getByRole("link", { name: "Enter marks" }).click();
+    await page.waitForURL(/\/marks$/);
+    await expect(
+      page.getByRole("heading", { name: "Enter exam marks" }),
+    ).toBeVisible();
+    await page.getByLabel("Marks for Maya Sharma", { exact: true }).fill("80");
+    await page.getByRole("button", { name: "Save marks" }).click();
+    await expect(page.getByText("Marks saved.")).toBeVisible();
   });
 
   test("student sees the published exam timetable", async ({ page }) => {
@@ -288,6 +354,22 @@ test.describe.serial("examinations", () => {
     await expect(page.getByText("E2E Hall", { exact: true }).first()).toBeVisible();
   });
 
+  test("student sees published exam results", async ({ page }) => {
+    await signIn(page, "student@nextchapter.test", /\/dashboard\/student$/);
+    await page.goto("/dashboard/student/examinations");
+    await expect(
+      page.getByRole("heading", { name: "Examinations", exact: true }),
+    ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.getByText("Exam results", { exact: true })).toBeVisible();
+    await expect(page.getByText("80 / 100").first()).toBeVisible();
+    await expect(page.getByText("60 / 60").first()).toBeVisible();
+    await expect(page.getByText("140 / 160").first()).toBeVisible();
+    await expect(page.getByText("A", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Pass").first()).toBeVisible();
+  });
+
   test("parent sees the linked child's exam timetable", async ({ page }) => {
     await signIn(page, "parent@nextchapter.test", /\/dashboard\/parent$/);
     await page.goto("/dashboard/parent/examinations");
@@ -299,6 +381,9 @@ test.describe.serial("examinations", () => {
     await expect(page.getByText("Maya Sharma").first()).toBeVisible();
     await expect(page.getByText(examName).first()).toBeVisible();
     await expect(page.getByText("Mathematics").first()).toBeVisible();
+    await expect(page.getByText("Exam results", { exact: true })).toBeVisible();
+    await expect(page.getByText("140 / 160").first()).toBeVisible();
+    await expect(page.getByText("A", { exact: true }).first()).toBeVisible();
   });
 
   test("teacher cannot reach admin examination management", async ({ page }) => {

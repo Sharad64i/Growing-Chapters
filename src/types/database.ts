@@ -333,7 +333,154 @@ export type ExamScheduleRow = Timestamped & {
   room: string | null;
   max_marks: number;
   passing_marks: number | null;
+  evaluation_published_at: string | null;
+  evaluation_published_by: string | null;
   created_by: string | null;
+  updated_by: string | null;
+};
+
+export type ExamQuestionRow = Timestamped & {
+  school_id: string;
+  exam_id: string;
+  exam_schedule_id: string;
+  section_label: string | null;
+  question_number: number;
+  sub_question_label: string | null;
+  parent_question_id: string | null;
+  display_order: number;
+  prompt_text: string;
+  max_marks: number;
+  topic: string | null;
+  choice_group_key: string | null;
+  choice_group_required_count: number | null;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type ExamQuestionModelAnswerStatus = 'draft' | 'edited' | 'approved';
+
+export type ExamQuestionModelAnswerRow = Timestamped & {
+  school_id: string;
+  exam_schedule_id: string;
+  question_id: string;
+  draft_answer: string | null;
+  marking_points: string | null;
+  status: ExamQuestionModelAnswerStatus;
+  ai_provider: string | null;
+  ai_model: string | null;
+  ai_confidence: number | null;
+  ai_drafted_at: string | null;
+  drafted_by: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+};
+
+export type ExamAnswerSheetKind = 'original' | 'checked';
+
+export type ExamAnswerSheetRow = Timestamped & {
+  school_id: string;
+  exam_id: string;
+  exam_schedule_id: string;
+  student_id: string;
+  kind: ExamAnswerSheetKind;
+  storage_bucket: string;
+  storage_path: string;
+  file_name: string;
+  mime_type: string | null;
+  file_size_bytes: number | null;
+  page_count: number | null;
+  uploaded_by: string | null;
+};
+
+export type ExamAnswerSheetPageRow = Timestamped & {
+  school_id: string;
+  answer_sheet_id: string;
+  page_number: number;
+  storage_path: string | null;
+  rotation_degrees: number;
+};
+
+export type ExamQuestionEvaluationStatus =
+  | 'not_started'
+  | 'pending'
+  | 'marked'
+  | 'needs_manual_review';
+
+export type ExamQuestionEvaluationRow = Timestamped & {
+  school_id: string;
+  exam_id: string;
+  exam_schedule_id: string;
+  student_id: string;
+  question_id: string;
+  awarded_marks: number | null;
+  status: ExamQuestionEvaluationStatus;
+  teacher_comment: string | null;
+  what_was_correct: string | null;
+  what_was_wrong: string | null;
+  how_to_improve: string | null;
+  ai_suggested_marks: number | null;
+  ai_feedback: string | null;
+  ai_confidence: number | null;
+  ai_status: 'draft' | 'accepted' | 'edited' | 'rejected' | null;
+  evaluated_by: string | null;
+  evaluated_at: string | null;
+};
+
+export type ExamQuestionPageMappingRow = {
+  id: string;
+  school_id: string;
+  exam_schedule_id: string;
+  student_id: string;
+  question_id: string;
+  answer_sheet_page_id: string;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type ExamMarksAuditRow = {
+  id: string;
+  school_id: string;
+  exam_schedule_id: string;
+  student_id: string;
+  question_id: string | null;
+  evaluation_id: string | null;
+  actor_user_id: string | null;
+  action: 'mark_created' | 'mark_updated' | 'mark_cleared' | 'recheck_resolved';
+  old_marks: number | null;
+  new_marks: number | null;
+  old_status: string | null;
+  new_status: string | null;
+  reason: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+};
+
+export type ExamRecheckRequestStatus = 'open' | 'under_review' | 'resolved' | 'rejected';
+
+export type ExamRecheckRequestRow = Timestamped & {
+  school_id: string;
+  exam_id: string;
+  exam_schedule_id: string;
+  student_id: string;
+  question_id: string;
+  evaluation_id: string | null;
+  reason: string;
+  status: ExamRecheckRequestStatus;
+  teacher_reply: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  old_marks: number | null;
+  new_marks: number | null;
+};
+
+export type ExamMarkRow = Timestamped & {
+  school_id: string;
+  exam_schedule_id: string;
+  student_id: string;
+  marks_obtained: number | null;
+  is_absent: boolean;
+  remarks: string | null;
+  recorded_by: string | null;
   updated_by: string | null;
 };
 
@@ -655,6 +802,53 @@ export type Database = {
         InsertOf<ExamScheduleRow>,
         Partial<ExamScheduleRow>
       >;
+      exam_marks: Table<
+        ExamMarkRow,
+        InsertOf<ExamMarkRow>,
+        Partial<ExamMarkRow>
+      >;
+      exam_questions: Table<
+        ExamQuestionRow,
+        InsertOf<ExamQuestionRow>,
+        Partial<ExamQuestionRow>
+      >;
+      exam_question_model_answers: Table<
+        ExamQuestionModelAnswerRow,
+        InsertOf<ExamQuestionModelAnswerRow>,
+        Partial<ExamQuestionModelAnswerRow>
+      >;
+      exam_answer_sheets: Table<
+        ExamAnswerSheetRow,
+        InsertOf<ExamAnswerSheetRow>,
+        Partial<ExamAnswerSheetRow>
+      >;
+      exam_answer_sheet_pages: Table<
+        ExamAnswerSheetPageRow,
+        InsertOf<ExamAnswerSheetPageRow>,
+        Partial<ExamAnswerSheetPageRow>
+      >;
+      exam_question_evaluations: Table<
+        ExamQuestionEvaluationRow,
+        InsertOf<ExamQuestionEvaluationRow>,
+        Partial<ExamQuestionEvaluationRow>
+      >;
+      exam_question_page_mappings: {
+        Row: ExamQuestionPageMappingRow;
+        Insert: NullableOptional<Omit<ExamQuestionPageMappingRow, 'id' | 'created_at'>> & { id?: string; created_at?: string };
+        Update: Partial<ExamQuestionPageMappingRow>;
+        Relationships: [];
+      };
+      exam_marks_audit: {
+        Row: ExamMarksAuditRow;
+        Insert: NullableOptional<Omit<ExamMarksAuditRow, 'id' | 'created_at'>> & { id?: string; created_at?: string; metadata?: Record<string, unknown> };
+        Update: Partial<ExamMarksAuditRow>;
+        Relationships: [];
+      };
+      exam_recheck_requests: Table<
+        ExamRecheckRequestRow,
+        InsertOf<ExamRecheckRequestRow>,
+        Partial<ExamRecheckRequestRow>
+      >;
       study_materials: Table<
         StudyMaterialRow,
         InsertOf<StudyMaterialRow>,
@@ -741,6 +935,13 @@ export type Database = {
           target_class_id: string;
           target_section_id: string | null;
           target_academic_year_id: string;
+        };
+        Returns: boolean;
+      };
+      current_teacher_can_evaluate_schedule: {
+        Args: {
+          target_school_id: string;
+          target_exam_schedule_id: string;
         };
         Returns: boolean;
       };

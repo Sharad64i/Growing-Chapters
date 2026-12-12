@@ -1,11 +1,25 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Award } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { ExamScheduleList } from "@/features/examinations/components/exam-schedule-list";
-import { getTeacherExamSchedules } from "@/features/examinations/server/queries";
+import { formatExamDate } from "@/features/examinations/format";
+import {
+  getExamMarkCounts,
+  getTeacherExamSchedules,
+} from "@/features/examinations/server/queries";
 import { requireRoleAccess } from "@/lib/auth/guards";
 
 export const metadata: Metadata = {
@@ -35,6 +49,9 @@ export default async function TeacherExaminationsPage() {
   }
 
   const schedules = result.schedules;
+  const markCounts = await getExamMarkCounts(
+    schedules.map((schedule) => schedule.id),
+  );
 
   return (
     <div className="space-y-6">
@@ -56,6 +73,74 @@ export default async function TeacherExaminationsPage() {
           />
         ) : (
           <ExamScheduleList schedules={schedules} />
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Marks entry"
+        description="Enter marks for papers in classes you are assigned to. Results become visible to students and guardians when the exam is published."
+      >
+        {schedules.length === 0 ? (
+          <EmptyState
+            icon={Award}
+            title="No papers to mark"
+            description="Marks entry opens once the school adds papers for your classes."
+          />
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Exam</TableHead>
+                  <TableHead>Subject</TableHead>
+                  <TableHead>Class</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Entered</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {schedules.map((schedule) => (
+                  <TableRow key={schedule.id}>
+                    <TableCell className="font-medium">
+                      {schedule.examName}
+                    </TableCell>
+                    <TableCell>{schedule.subjectName}</TableCell>
+                    <TableCell>
+                      {schedule.className}
+                      {schedule.sectionName
+                        ? ` · ${schedule.sectionName}`
+                        : " · Whole class"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {formatExamDate(schedule.exam_date)}
+                    </TableCell>
+                    <TableCell>
+                      {markCounts.get(schedule.id)?.entered ?? 0} mark(s)
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button variant="outline" size="sm" asChild>
+                          <Link
+                            href={`/dashboard/teacher/examinations/${schedule.exam_id}/schedules/${schedule.id}/marks`}
+                          >
+                            Enter marks
+                          </Link>
+                        </Button>
+                        <Button variant="secondary" size="sm" asChild>
+                          <Link
+                            href={`/dashboard/teacher/examinations/${schedule.exam_id}/schedules/${schedule.id}/evaluation`}
+                          >
+                            Evaluation workspace
+                          </Link>
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </SectionCard>
     </div>

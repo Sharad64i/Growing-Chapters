@@ -15,7 +15,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ExamScheduleList } from "@/features/examinations/components/exam-schedule-list";
+import { ExamResults } from "@/features/examinations/components/exam-results";
 import {
+  getStudentExamResults,
   getStudentExamSchedules,
   listStudentExamResults,
 } from "@/features/examinations/server/queries";
@@ -48,9 +50,10 @@ export default async function StudentExaminationsPage() {
     );
   }
 
-  const [scheduleResult, results] = await Promise.all([
+  const [scheduleResult, results, examResults] = await Promise.all([
     getStudentExamSchedules(studentContext.student.id),
     listStudentExamResults(studentContext.student.id),
+    getStudentExamResults(studentContext.student.id),
   ]);
 
   const schedules = scheduleResult?.schedules ?? [];
@@ -86,7 +89,22 @@ export default async function StudentExaminationsPage() {
       </SectionCard>
 
       <SectionCard
-        title="Published marks"
+        title="Exam results"
+        description="Published marks, percentage and grade for scheduled exams. Absent papers count as zero."
+      >
+        {examResults.length === 0 ? (
+          <EmptyState
+            icon={GraduationCap}
+            title="No exam results yet"
+            description="Results appear here once the school publishes the exam and your teachers enter marks."
+          />
+        ) : (
+          <ExamResults summaries={examResults} />
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Other published marks"
         description="Assessment scores shared by your teachers."
       >
         {results.length === 0 ? (

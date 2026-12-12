@@ -25,6 +25,8 @@ Next Chapter uses Supabase PostgreSQL. This document describes the schema/migrat
 | 13 | `20261211090000_study_materials.sql` | `study_materials` for class/section learning resources, teacher-assignment helpers, RLS. |
 | 14 | `20261212090000_homeworks.sql` | `homeworks` and `homework_submissions` with attachments, review feedback and RLS. |
 | 15 | `20261213090000_examinations.sql` | `exams` and `exam_schedules` for exam setup and the exam timetable, with RLS. |
+| 16 | `20261213091000_exam_marks.sql` | `exam_marks` per student/per paper, validation trigger and exam-result RLS. |
+| 17 | `20261214090000_exam_evaluation_foundation.sql` | Exam evaluation foundation: question/model-answer/answer-sheet/evaluation/audit/recheck tables, validation triggers and RLS. |
 
 Applied migrations are immutable. Corrections/additions must be new timestamped migrations.
 
@@ -112,6 +114,23 @@ Tenant rule: school-owned rows carry `school_id`. Client input must never be tru
 - Server-side conflict checks on save: paper date inside the exam window, section belongs to the chosen class/year, one paper per subject per class/section, no overlapping class/section papers on the same date, and no room double-booking on the same date.
 - RLS: school managers (`academics.manage`) create, edit, publish and delete exams and papers; teachers read their school's exams and papers for assigned classes (drafts included); students and verified guardians read only published exams and papers for the enrolled/linked class+section. Teachers, students and guardians cannot insert or update exam rows.
 - UI: `/dashboard/administrator/examinations` list/create/detail/edit with inline paper form and publish toggle; `/dashboard/{teacher,student,parent}/examinations` read-only timetables (parent and student pages also keep the legacy published results).
+- `exam_marks`: one row per student per paper. Stores `marks_obtained`, `is_absent` and optional remarks. Absent rows carry no marks; present rows must have marks. Unique on `(school_id, exam_schedule_id, student_id)`.
+
+## Exam Evaluation (Goal 8 Phases 1�4)
+
+- `exam_questions`: per-schedule question/sub-question rows (prompt, max marks, section/topic, display order, choice-group key + required best count).
+- `exam_question_model_answers`: one per question. Draft/edited/approved model answer + marking points; optional AI draft metadata. Only approved answers are visible to students/guardians via RLS.
+- `exam_answer_sheets`: uploaded original/checked answer sheet file metadata in private `learning-resources` storage.
+- `exam_answer_sheet_pages`: per-page rows for a sheet (page number, rotation) used for mapping/viewer navigation.
+- `exam_question_page_mappings`: maps a student's answer-sheet page to a question.
+- `exam_question_evaluations`: per student per question marks/feedback/status, AI suggestion fields (draft/accepted/edited/rejected) and teacher comment. Final awarded marks are teacher-controlled.
+- `exam_marks_audit`: append-only log of marks/status changes (actor, old/new marks/status, reason, action). No updates/deletes by RLS.
+- `exam_recheck_requests`: student recheck request per question (reason/status/teacher reply/resolution metadata).
+- `exam_schedules` evaluation publish fields: `evaluation_published_at`, `evaluation_published_by` gate student/guardian visibility of detailed evaluation results.
+- A validation trigger keeps marks tied to the paper's exam, rejects students outside the paper class/section, and rejects marks above `exam_schedules.max_marks`. Server actions repeat the checks for readable errors and validate the submitting user's class assignment.
+- RLS: managers read/write all marks; teachers read/write marks for papers in classes they are assigned to; students and verified guardians read only their own/linked-child marks, and only when the exam is published. Teachers/students/guardians cannot delete marks.
+- Results UI: admin and teacher paper pages at `/dashboard/{administrator,teacher}/examinations/[examId]/schedules/[scheduleId]/marks`; students and guardians see published exam results (subject marks, percentage, grade, pass/fail/absent) on their examinations pages alongside the legacy published marks.
+- Grades are derived in `src/features/examinations/grades.ts` (A+ ≥ 90 … E < 33) so a later configurable grade scale can replace the bands without rewriting saved marks. Ranks and report cards remain deferred to Goal 8 Part 3.
 
 ### Guardians / parent portal
 - `guardians`, `student_guardians`: guardian records and verified guardian-student links (many-to-many).
@@ -202,6 +221,7 @@ Local verification performed (2026-12-09):
 - Homework RLS and Playwright coverage passed (2026-12-12): admin drafts, role visibility, assigned-class create, student submission rules, teacher review lock, guardian read, signed downloads and route guards.
 - Evaluation RLS and Playwright coverage passed (2026-12-12): admin sees all feedback, teacher scoped to assigned students, shared-only student/guardian reads, student/parent write attempts rejected, admin edit and cleanup.
 - Examination RLS and Playwright coverage passed (2026-12-13): admin sees both draft and published exams/papers, teacher sees papers for the assigned class, student and guardian see only the published exam/paper for the enrolled/linked class, teacher/student insert and exam update attempts denied, duplicate paper and invalid time/passing-marks constraints rejected.
+- Exam-mark RLS and Playwright coverage passed (2026-12-13): admin sees all marks, assigned teacher reads/writes marks for assigned papers only, unassigned teacher insert/update denied, student and guardian see only their own/linked-child marks for published exams, student insert denied, marks above the paper maximum and absent-with-marks rejected, mismatched student/paper rejected.
 - SQL/RLS checks executed as `authenticated` for teacher assignment scope, parent verified links, student self-access, school-admin access, and platform-admin cross-school access. Each check was repeated after setting `user_roles.disabled_at`; all access dropped as expected.
 - Playwright suite: 23 tests passed against the local stack (auth, role portals, parent portal, student directory, account management and profile pages).
 

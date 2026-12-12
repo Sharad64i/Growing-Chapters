@@ -17,6 +17,7 @@ import {
 } from "@/features/examinations/format";
 import {
   getExamDetail,
+  getExamMarkCounts,
   getExamOptions,
 } from "@/features/examinations/server/queries";
 import { requireRoleAccess } from "@/lib/auth/guards";
@@ -43,6 +44,9 @@ export default async function AdminExamDetailPage({
 
   const options = await getExamOptions();
   const { exam, schedules } = detail;
+  const markCounts = await getExamMarkCounts(
+    schedules.map((schedule) => schedule.id),
+  );
 
   return (
     <div className="space-y-6">
@@ -180,6 +184,10 @@ export default async function AdminExamDetailPage({
         ) : (
           <ExamScheduleTable
             schedules={schedules}
+            markCounts={markCounts}
+            marksHref={(schedule) =>
+              `/dashboard/administrator/examinations/${exam.id}/schedules/${schedule.id}/marks`
+            }
             editHref={(schedule) =>
               `/dashboard/administrator/examinations/${exam.id}/schedules/${schedule.id}/edit`
             }
