@@ -54,6 +54,14 @@ export type StudentDocumentType =
   | "medical"
   | "report_card"
   | "other";
+export type ExamType =
+  | "unit"
+  | "monthly"
+  | "half_yearly"
+  | "pre_board"
+  | "practical"
+  | "annual"
+  | "other";
 
 type Table<Row, Insert, Update> = {
   Row: Row;
@@ -297,6 +305,36 @@ export type TimetableEntryWithRelations = TimetableEntryRow & {
   subjectCode: string;
   teacherName: string;
   academicYearName: string;
+};
+
+export type ExamRow = Timestamped & {
+  school_id: string;
+  academic_year_id: string;
+  name: string;
+  exam_type: ExamType;
+  description: string | null;
+  starts_on: string;
+  ends_on: string;
+  published_at: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type ExamScheduleRow = Timestamped & {
+  school_id: string;
+  exam_id: string;
+  academic_year_id: string;
+  class_id: string;
+  section_id: string | null;
+  subject_id: string;
+  exam_date: string;
+  start_time: string;
+  end_time: string;
+  room: string | null;
+  max_marks: number;
+  passing_marks: number | null;
+  created_by: string | null;
+  updated_by: string | null;
 };
 
 export type StudyMaterialType = "document" | "video" | "link" | "note";
@@ -610,6 +648,12 @@ export type Database = {
         TimetableEntryRow,
         InsertOf<TimetableEntryRow>,
         Partial<TimetableEntryRow>
+      >;
+      exams: Table<ExamRow, InsertOf<ExamRow>, Partial<ExamRow>>;
+      exam_schedules: Table<
+        ExamScheduleRow,
+        InsertOf<ExamScheduleRow>,
+        Partial<ExamScheduleRow>
       >;
       study_materials: Table<
         StudyMaterialRow,

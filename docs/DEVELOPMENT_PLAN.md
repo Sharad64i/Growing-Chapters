@@ -59,6 +59,8 @@ The Day 1 foundation is complete. Everything below is the path from a labelled p
 
 - Goals 1-3 foundation delivered (auth/RBAC, school/academic structure, student management CRUD).
 - Goals 4-6 and account lifecycle baseline also implemented (teachers, parents/guardians, role portals, invitations/linking/deactivation).
+- Goal 7 academic operations implemented locally (attendance, timetable, study material, homework, evaluations).
+- Goal 8.1 examination setup and exam timetable implemented locally; marks entry, results, report cards and answer-sheet evaluation remain.
 - Migrations were applied in local Supabase during development; production/staging verification still needs to be recorded.
 - Automated checks exist (`npm run typecheck`, `npm run lint`, `npm test`, `npm run build`; Playwright specs present).
 - Still pending: public sign-up/recovery/MFA, multi-school switcher UX, bulk import, full audit log, formal SQL-level RLS verification record, and account-lifecycle hardening (auth-user ban/revoke, invitation acceptance reconciliation, last-login, password reset UI).
@@ -157,6 +159,7 @@ The goal is a trustworthy authenticated vertical slice, not more screens.
 - [x] Evaluation/feedback capture beyond existing read-only parent/student views. (local: reuses `student_feedback`, admin/teacher capture, shared vs staff-only, student/guardian read, RLS proof and Playwright coverage)
 ### Days 10–11 — assessments and gradebook
 
+- [x] Examination setup and exam timetable. (local, Goal 8.1: `exams`/`exam_schedules`, manager-only writes, publish gate, duplicate/overlap/room conflict checks, teacher/student/parent read views, RLS proof and Playwright coverage)
 - Assessment definitions, grade scales, and weightings.
 - Mark entry with validation and moderation states.
 - Student and parent views of results.
@@ -267,7 +270,7 @@ The goal is a trustworthy authenticated vertical slice, not more screens.
 | 4 | Teachers | Needed for classes, assessment, and feedback. |
 | 5 | Parents | Needed for the family experience. |
 | 6 | Academics | Timetable, attendance, study material, homework and evaluations done locally (Goal 7). |
-| 7 | Examinations | Assessment and reports. |
+| 7 | Examinations | Exam setup and exam timetable done locally (Goal 8.1); marks entry, results, report cards and answer-sheet evaluation pending. |
 | 8 | Assignments | Daily teaching workflow. |
 | 9 | Analytics | Cross-domain insight. |
 | 10 | Wellbeing | Whole-child differentiation. |

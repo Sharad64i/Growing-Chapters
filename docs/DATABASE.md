@@ -24,6 +24,7 @@ Next Chapter uses Supabase PostgreSQL. This document describes the schema/migrat
 | 12 | `20261210090000_timetable.sql` | `timetable_entries` (one row per period), teacher access helper and RLS. |
 | 13 | `20261211090000_study_materials.sql` | `study_materials` for class/section learning resources, teacher-assignment helpers, RLS. |
 | 14 | `20261212090000_homeworks.sql` | `homeworks` and `homework_submissions` with attachments, review feedback and RLS. |
+| 15 | `20261213090000_examinations.sql` | `exams` and `exam_schedules` for exam setup and the exam timetable, with RLS. |
 
 Applied migrations are immutable. Corrections/additions must be new timestamped migrations.
 
@@ -104,6 +105,13 @@ Tenant rule: school-owned rows carry `school_id`. Client input must never be tru
 - Reuses `student_feedback` (no new table): staff record structured feedback with a category (`academic | general | attendance | report`), title, body and a shared/staff-only flag. The legacy `behaviour` category remains in the table constraint but is not offered in the UI; confidential behaviour/wellbeing notes are deferred to Goal 16.
 - RLS: managers full access; teachers manage feedback for students they are assigned to; students and verified guardians read shared (`visible_to_parent = true`) entries only. Students and guardians cannot insert or update feedback.
 - UI: `/dashboard/{administrator,teacher}/evaluations` capture and manage feedback; `/dashboard/{student,parent}/evaluations` read shared feedback.
+
+### Examinations
+- `exams`: a named assessment window for one school and academic year. `exam_type` is `unit | monthly | half_yearly | pre_board | practical | annual | other`; `starts_on`/`ends_on` bound the window; `published_at` is null for drafts.
+- `exam_schedules`: one paper per exam/class/section/subject with paper date, start/end time, optional room, `max_marks` and optional `passing_marks`. Unique on `(school_id, exam_id, class_id, section_id, subject_id)` with `nulls not distinct` so a whole-class paper also blocks a duplicate section paper. Checks require `ends_on >= starts_on`, end time after start time, and passing marks at or below the maximum.
+- Server-side conflict checks on save: paper date inside the exam window, section belongs to the chosen class/year, one paper per subject per class/section, no overlapping class/section papers on the same date, and no room double-booking on the same date.
+- RLS: school managers (`academics.manage`) create, edit, publish and delete exams and papers; teachers read their school's exams and papers for assigned classes (drafts included); students and verified guardians read only published exams and papers for the enrolled/linked class+section. Teachers, students and guardians cannot insert or update exam rows.
+- UI: `/dashboard/administrator/examinations` list/create/detail/edit with inline paper form and publish toggle; `/dashboard/{teacher,student,parent}/examinations` read-only timetables (parent and student pages also keep the legacy published results).
 
 ### Guardians / parent portal
 - `guardians`, `student_guardians`: guardian records and verified guardian-student links (many-to-many).
@@ -193,6 +201,7 @@ Local verification performed (2026-12-09):
 - Study-material Playwright coverage (`tests/e2e/study-materials.spec.ts`) passed: admin publish + draft, document upload and signed download, role visibility, route guards, unknown-material 404.
 - Homework RLS and Playwright coverage passed (2026-12-12): admin drafts, role visibility, assigned-class create, student submission rules, teacher review lock, guardian read, signed downloads and route guards.
 - Evaluation RLS and Playwright coverage passed (2026-12-12): admin sees all feedback, teacher scoped to assigned students, shared-only student/guardian reads, student/parent write attempts rejected, admin edit and cleanup.
+- Examination RLS and Playwright coverage passed (2026-12-13): admin sees both draft and published exams/papers, teacher sees papers for the assigned class, student and guardian see only the published exam/paper for the enrolled/linked class, teacher/student insert and exam update attempts denied, duplicate paper and invalid time/passing-marks constraints rejected.
 - SQL/RLS checks executed as `authenticated` for teacher assignment scope, parent verified links, student self-access, school-admin access, and platform-admin cross-school access. Each check was repeated after setting `user_roles.disabled_at`; all access dropped as expected.
 - Playwright suite: 23 tests passed against the local stack (auth, role portals, parent portal, student directory, account management and profile pages).
 

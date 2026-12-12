@@ -69,6 +69,7 @@ This file tracks what is actually implemented in the codebase. It complements `d
 - Goal 7 Part 4 Homework: complete and verified (migration 20261212090000_homeworks.sql, RLS, private attachments, admin/teacher/student/parent pages, Playwright coverage). Role-scoped RLS proof: admin sees drafts, teacher/student/parent see published only, teacher create limited to assigned class, student submits only for published enrolled homework, student edits own submission until review, teacher reviews assigned-class submissions, guardians read linked-child submissions. Submissions stop being editable after teacher review.
 - Goal 7 Part 5 Evaluation: complete and verified (reuses `student_feedback`, no new migration; admin/teacher capture UI, student/guardian read views, shared vs staff-only visibility, Playwright coverage). Role-scoped RLS proof: admin sees all feedback, teacher sees assigned students' feedback, students/guardians see shared entries only, teacher insert limited to assigned student, student/parent inserts and updates rejected, invalid category rejected. Confidential behaviour/wellbeing notes remain deferred to Goal 16.
 - Goal 7 complete locally and verified. Final gate on a clean local stack: `supabase db reset`, demo users re-provisioned, role-scoped RLS matrix re-run for timetable, study material, homework and evaluations, and the full Playwright suite (59 tests) passed against the production build. Exam scheduling, meeting schedules, notification center still placeholders.
+- Goal 8 Part 1 Examination setup: complete and verified (migration `20261213090000_examinations.sql`, `exams` + `exam_schedules`, admin create/edit/delete/publish, paper timetable with server-side duplicate subject, class time-overlap and room double-booking checks, teacher/student/parent read views, Playwright coverage). Role-scoped RLS proof: managers read/write all school exams and papers; teachers read their school's exams and papers for assigned classes (drafts included); students and guardians read only published exams and papers for the enrolled/linked class+section; student/teacher writes rejected. Marks entry, results and report cards remain for Goal 8 Parts 2–4.
 - Bulk student import.
 
 ## Not implemented yet
@@ -79,10 +80,11 @@ This file tracks what is actually implemented in the codebase. It complements `d
 ## Verification (latest implementation passes)
 - `npx tsc --noEmit` ✅
 - `npm run lint` ✅
-- `npm test` ✅ (14 files, 98 tests)
+- `npm test` ✅ (15 files, 112 tests)
 - `npm run build` ✅
 - `npx playwright test` ✅ (59 tests across auth, accounts, role portals, students, parents, timetable, study material, homework and evaluations against the production build)
 - `npx playwright test tests/e2e/study-materials.spec.ts` ✅ (9 tests: admin publish/draft, document upload + signed download, student/parent/teacher visibility, route guards, 404)
+- `npx playwright test tests/e2e/examinations.spec.ts` ✅ (10 tests: draft/publish, papers, duplicate/overlap/room/date-window conflicts, paper edit, teacher/student/parent visibility, route guards, cleanup)
 
 ## Verification note (2026-12-12)
 - Timetable fix commit 66c2269 pushed to origin/main.
