@@ -141,6 +141,12 @@ test.describe.serial("timetable management", () => {
   test("cleanup: remove the periods created by this suite", async ({ page }) => {
     await signIn(page, "admin@nextchapter.test", /\/dashboard\/administrator$/);
     await page.goto("/dashboard/administrator/timetable");
+    // PPR streams the timetable after the shell; wait for the seeded rows
+    // before deciding whether any E2E period is still present.
+    await page.waitForLoadState("networkidle");
+    await expect(
+      page.getByRole("row").filter({ hasText: "Monday" }).first(),
+    ).toBeVisible();
 
     page.on("dialog", (dialog) => dialog.accept());
 

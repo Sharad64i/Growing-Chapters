@@ -68,7 +68,7 @@ This file tracks what is actually implemented in the codebase. It complements `d
 - Goal 7 Part 3 Study material: complete and verified (migration 20261211090000_study_materials.sql, RLS, signed download route, admin/teacher/student/parent pages, Playwright coverage). Role-scoped RLS proof: admin sees drafts, teacher/student/parent see published only, teacher create limited to assigned class, unassigned/student inserts rejected, parent update 0. Signed download returns the private file through the server route.
 - Goal 7 Part 4 Homework: complete and verified (migration 20261212090000_homeworks.sql, RLS, private attachments, admin/teacher/student/parent pages, Playwright coverage). Role-scoped RLS proof: admin sees drafts, teacher/student/parent see published only, teacher create limited to assigned class, student submits only for published enrolled homework, student edits own submission until review, teacher reviews assigned-class submissions, guardians read linked-child submissions. Submissions stop being editable after teacher review.
 - Goal 7 Part 5 Evaluation: complete and verified (reuses `student_feedback`, no new migration; admin/teacher capture UI, student/guardian read views, shared vs staff-only visibility, Playwright coverage). Role-scoped RLS proof: admin sees all feedback, teacher sees assigned students' feedback, students/guardians see shared entries only, teacher insert limited to assigned student, student/parent inserts and updates rejected, invalid category rejected. Confidential behaviour/wellbeing notes remain deferred to Goal 16.
-- Goal 7 complete locally. Final gate pending: clean `supabase db reset`, re-provision demo users, full RLS matrix and tests/lint/tsc/build. Exam scheduling, meeting schedules, notification center still placeholders.
+- Goal 7 complete locally and verified. Final gate on a clean local stack: `supabase db reset`, demo users re-provisioned, role-scoped RLS matrix re-run for timetable, study material, homework and evaluations, and the full Playwright suite (59 tests) passed against the production build. Exam scheduling, meeting schedules, notification center still placeholders.
 - Bulk student import.
 
 ## Not implemented yet
@@ -79,13 +79,15 @@ This file tracks what is actually implemented in the codebase. It complements `d
 ## Verification (latest implementation passes)
 - `npx tsc --noEmit` ✅
 - `npm run lint` ✅
-- `npm test` ✅ (12 files, 78 tests)
+- `npm test` ✅ (14 files, 98 tests)
 - `npm run build` ✅
+- `npx playwright test` ✅ (59 tests across auth, accounts, role portals, students, parents, timetable, study material, homework and evaluations against the production build)
 - `npx playwright test tests/e2e/study-materials.spec.ts` ✅ (9 tests: admin publish/draft, document upload + signed download, student/parent/teacher visibility, route guards, 404)
 
 ## Verification note (2026-12-12)
 - Timetable fix commit 66c2269 pushed to origin/main.
 - Study-material RLS re-verified as `authenticated` (not superuser) on the local Supabase DB; Playwright passes against the dev server on port 3010.
+- Goal 7 final gate passed on the production build: all 59 Playwright tests green, and the e2e cleanup helpers now wait for PPR-streamed lists before counting rows so test data is always removed.
 
 ## Notes
 - Do not expose service-role credentials to the browser.

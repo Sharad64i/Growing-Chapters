@@ -32,6 +32,9 @@ async function deleteE2eRows(page: Page) {
 
   for (let attempt = 0; attempt < 20; attempt += 1) {
     await page.goto(`${adminList}?search=E2E`);
+    // PPR streams the dynamic list after the shell, so wait for the request
+    // to settle before deciding there is nothing left to delete.
+    await page.waitForLoadState("networkidle");
     const rows = page.getByRole("row").filter({ hasText: "E2E" });
     const remaining = await rows.count();
     if (remaining === 0) break;
@@ -86,8 +89,8 @@ test.describe.serial("evaluations", () => {
     await createEvaluation(page, staffOnlyTitle, false);
 
     await page.reload();
-    await expect(page.getByText(sharedTitle)).toBeVisible();
-    await expect(page.getByText(staffOnlyTitle)).toBeVisible();
+    await expect(page.getByText(sharedTitle).first()).toBeVisible();
+    await expect(page.getByText(staffOnlyTitle).first()).toBeVisible();
     await expect(
       page.getByText("Student & guardian", { exact: true }).first(),
     ).toBeVisible();
@@ -100,8 +103,8 @@ test.describe.serial("evaluations", () => {
     await signIn(page, STUDENT, /\/dashboard\/student$/);
     await page.goto("/dashboard/student/evaluations");
 
-    await expect(page.getByText(sharedTitle)).toBeVisible();
-    await expect(page.getByText(body)).toBeVisible();
+    await expect(page.getByText(sharedTitle).first()).toBeVisible();
+    await expect(page.getByText(body).first()).toBeVisible();
     await expect(page.getByText(staffOnlyTitle)).toHaveCount(0);
   });
 
@@ -112,7 +115,7 @@ test.describe.serial("evaluations", () => {
     await page.goto("/dashboard/parent/evaluations");
 
     await expect(page.getByText("Maya Sharma").first()).toBeVisible();
-    await expect(page.getByText(sharedTitle)).toBeVisible();
+    await expect(page.getByText(sharedTitle).first()).toBeVisible();
     await expect(page.getByText(staffOnlyTitle)).toHaveCount(0);
   });
 
@@ -120,8 +123,8 @@ test.describe.serial("evaluations", () => {
     await signIn(page, ADMIN, /\/dashboard\/administrator$/);
     await page.goto(`${adminList}?search=E2E`);
 
-    await expect(page.getByText(sharedTitle)).toBeVisible();
-    await expect(page.getByText(staffOnlyTitle)).toBeVisible();
+    await expect(page.getByText(sharedTitle).first()).toBeVisible();
+    await expect(page.getByText(staffOnlyTitle).first()).toBeVisible();
 
     await page
       .getByRole("row")
@@ -138,21 +141,21 @@ test.describe.serial("evaluations", () => {
     await expect(page.getByText("Evaluation updated.")).toBeVisible();
 
     await page.goto(`${adminList}?search=E2E`);
-    await expect(page.getByText(editedTitle)).toBeVisible();
+    await expect(page.getByText(editedTitle).first()).toBeVisible();
     await expect(page.getByText(sharedTitle)).toHaveCount(0);
   });
 
   test("student sees the edited feedback", async ({ page }) => {
     await signIn(page, STUDENT, /\/dashboard\/student$/);
     await page.goto("/dashboard/student/evaluations");
-    await expect(page.getByText(editedTitle)).toBeVisible();
+    await expect(page.getByText(editedTitle).first()).toBeVisible();
     await expect(page.getByText(staffOnlyTitle)).toHaveCount(0);
   });
 
   test("parent sees the edited feedback", async ({ page }) => {
     await signIn(page, PARENT, /\/dashboard\/parent$/);
     await page.goto("/dashboard/parent/evaluations");
-    await expect(page.getByText(editedTitle)).toBeVisible();
+    await expect(page.getByText(editedTitle).first()).toBeVisible();
     await expect(page.getByText(staffOnlyTitle)).toHaveCount(0);
   });
 

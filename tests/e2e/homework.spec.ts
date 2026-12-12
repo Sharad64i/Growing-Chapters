@@ -38,6 +38,8 @@ async function deleteE2eRows(page: Page) {
 
   for (let attempt = 0; attempt < 20; attempt += 1) {
     await page.goto(`${adminList}?search=E2E`);
+    // PPR streams the dynamic list after the shell; wait for it before counting.
+    await page.waitForLoadState("networkidle");
     const rows = page.getByRole("row").filter({ hasText: "E2E" });
     const remaining = await rows.count();
     if (remaining === 0) break;
