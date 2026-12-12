@@ -5,10 +5,12 @@ import { computeEvaluation } from "@/features/examinations/calculation";
 import type {
   ExamAnswerSheetPageRow,
   ExamAnswerSheetRow,
+  ExamEvaluationFlagDismissalRow,
   ExamQuestionEvaluationRow,
   ExamQuestionModelAnswerRow,
   ExamQuestionPageMappingRow,
   ExamQuestionRow,
+  ExamRecheckRequestRow,
   ExamScheduleRow,
   ExamRow,
   StudentRow,
@@ -24,6 +26,8 @@ export type EvaluationWorkspace = {
   pages: ExamAnswerSheetPageRow[];
   mappings: ExamQuestionPageMappingRow[];
   evaluations: ExamQuestionEvaluationRow[];
+  dismissals: ExamEvaluationFlagDismissalRow[];
+  recheckRequests: ExamRecheckRequestRow[];
 };
 
 export async function getEvaluationWorkspace(
@@ -58,7 +62,7 @@ export async function getEvaluationWorkspace(
     studentsQuery = studentsQuery.eq("section_id", schedule.section_id);
   }
 
-  const [students, questions, modelAnswers, sheets, evaluations] = await Promise.all([
+  const [students, questions, modelAnswers, sheets, evaluations, dismissals, recheckRequests] = await Promise.all([
     studentsQuery,
     supabase
       .from("exam_questions")
@@ -81,6 +85,17 @@ export async function getEvaluationWorkspace(
       .select("*")
       .eq("school_id", schoolId)
       .eq("exam_schedule_id", scheduleId),
+    supabase
+      .from("exam_evaluation_flag_dismissals")
+      .select("*")
+      .eq("school_id", schoolId)
+      .eq("exam_schedule_id", scheduleId),
+    supabase
+      .from("exam_recheck_requests")
+      .select("*")
+      .eq("school_id", schoolId)
+      .eq("exam_schedule_id", scheduleId)
+      .order("created_at", { ascending: false }),
   ]);
 
   const sheetIds = (sheets.data ?? []).map((sheet) => sheet.id);
@@ -110,6 +125,8 @@ export async function getEvaluationWorkspace(
     pages: (pages.data ?? []) as ExamAnswerSheetPageRow[],
     mappings: (mappings.data ?? []) as ExamQuestionPageMappingRow[],
     evaluations: (evaluations.data ?? []) as ExamQuestionEvaluationRow[],
+    dismissals: (dismissals.data ?? []) as ExamEvaluationFlagDismissalRow[],
+    recheckRequests: (recheckRequests.data ?? []) as ExamRecheckRequestRow[],
   };
 }
 

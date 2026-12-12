@@ -13,6 +13,9 @@ import { AnswerSheetUploadForm } from "@/features/examinations/components/answer
 import { QuestionEvaluationForm } from "@/features/examinations/components/question-evaluation-form";
 import { PublishEvaluationForm } from "@/features/examinations/components/publish-evaluation-form";
 import { PageMappingForm } from "@/features/examinations/components/page-mapping-form";
+import { EvaluationIssuesPanel } from "@/features/examinations/components/evaluation-issues-panel";
+import { RecheckInbox } from "@/features/examinations/components/recheck-inbox";
+import { computeEvaluationIssues } from "@/features/examinations/evaluation-issues";
 import { requireRoleAccess } from "@/lib/auth/guards";
 
 export const metadata: Metadata = { title: "Evaluation workspace" };
@@ -28,7 +31,17 @@ export default async function TeacherEvaluationWorkspacePage({
   const workspace = await getEvaluationWorkspace(examId, scheduleId);
   if (!workspace) notFound();
 
-  const { exam, schedule, questions, modelAnswers, students, sheets, pages, mappings, evaluations } = workspace;
+  const { exam, schedule, questions, modelAnswers, students, sheets, pages, mappings, evaluations, dismissals, recheckRequests } = workspace;
+  const issues = computeEvaluationIssues({
+    questions: questions.map((q) => ({ id: q.id, label: `Q${q.question_number}${q.sub_question_label ?? ""}`, maxMarks: q.max_marks, choiceGroupKey: q.choice_group_key, choiceGroupRequiredCount: q.choice_group_required_count })),
+    evaluations: evaluations.map((e) => ({ studentId: e.student_id, questionId: e.question_id, awardedMarks: e.awarded_marks, status: e.status, aiSuggestedMarks: e.ai_suggested_marks, whatWasCorrect: e.what_was_correct, whatWasWrong: e.what_was_wrong })),
+    modelAnswers: modelAnswers.map((m) => ({ questionId: m.question_id, status: m.status })),
+    pages: pages.map((p) => { const sheet = sheets.find((s) => s.id === p.answer_sheet_id); return { id: p.id, studentId: sheet?.student_id ?? "" }; }).filter((p) => p.studentId),
+    mappings: mappings.map((m) => ({ studentId: m.student_id, questionId: m.question_id, answerSheetPageId: m.answer_sheet_page_id })),
+    studentIds: students.map((s) => s.id),
+  });
+  const studentNameById = Object.fromEntries(students.map((s) => [s.id, `${s.first_name} ${s.last_name}`]));
+  const questionLabelById = Object.fromEntries(questions.map((q) => [q.id, `Q${q.question_number}${q.sub_question_label ?? ""}`]));
 
   return (
     <div className="space-y-6">
@@ -130,7 +143,15 @@ export default async function TeacherEvaluationWorkspacePage({
         </div>
       </SectionCard>
 
-      <SectionCard title="Publish evaluation" description="Publishing is blocked until model answers are approved and validation checks pass.">
+      <SectionCard title="Check my evaluation" description="Review flagged issues before publishing. Serious issues must be fixed or dismissed with a reason.">
+        <EvaluationIssuesPanel examId={exam.id} scheduleId={schedule.id} issues={issues} dismissals={dismissals} />
+      </SectionCard>
+
+      <SectionCard title="Recheck requests" description="Students can request rechecks after results are published. Reply and resolve here.">
+        <RecheckInbox examId={exam.id} scheduleId={schedule.id} requests={recheckRequests} studentNameById={studentNameById} questionLabelById={questionLabelById} />
+      </SectionCard>
+
+      <SectionCard title="Publish evaluation" description="Publishing is blocked until model answers are approved, totals/choice rules are valid, and serious issues are resolved or dismissed with reason.">
         <PublishEvaluationForm examId={exam.id} scheduleId={schedule.id} publishedAt={schedule.evaluation_published_at} />
       </SectionCard>
     </div>

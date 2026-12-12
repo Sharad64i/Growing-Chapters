@@ -60,7 +60,7 @@ The Day 1 foundation is complete. Everything below is the path from a labelled p
 - Goals 1-3 foundation delivered (auth/RBAC, school/academic structure, student management CRUD).
 - Goals 4-6 and account lifecycle baseline also implemented (teachers, parents/guardians, role portals, invitations/linking/deactivation).
 - Goal 7 academic operations implemented locally (attendance, timetable, study material, homework, evaluations).
-- Goal 8.1 examination setup/timetable and Goal 8.2 marks entry/results implemented and verified. Exam Results and Evaluation Review Phases 1–4 implemented and verified (question setup, model answers, answer-sheet upload/mapping, per-question marking/audit, student result view, AI draft assist behind server service). Phase 5 evaluation checks/recheck inbox polish, ranks, comparisons and report cards remain.
+- Goal 8.1 examination setup/timetable and Goal 8.2 marks entry/results implemented and verified. Exam Results and Evaluation Review Phases 1-5 implemented and verified (question setup, model answers, answer-sheet upload/mapping, per-question marking/audit, student result view, AI draft assist, evaluation checks panel, dismiss-with-reason, recheck inbox). Ranks, comparisons and report cards remain.
 - Migrations were applied in local Supabase during development; production/staging verification still needs to be recorded.
 - Automated checks exist (`npm run typecheck`, `npm run lint`, `npm test`, `npm run build`; Playwright specs present).
 - Still pending: public sign-up/recovery/MFA, multi-school switcher UX, bulk import, full audit log, formal SQL-level RLS verification record, and account-lifecycle hardening (auth-user ban/revoke, invitation acceptance reconciliation, last-login, password reset UI).
@@ -161,7 +161,7 @@ The goal is a trustworthy authenticated vertical slice, not more screens.
 
 - [x] Examination setup and exam timetable. (Goal 8.1: `exams`/`exam_schedules`, manager-only writes, publish gate, duplicate/overlap/room conflict checks, teacher/student/parent read views, RLS proof and Playwright coverage)
 - [x] Mark entry with absent flags and remarks. (Goal 8.2: `exam_marks`, admin/teacher paper entry, validation trigger, published-exam results with percentage/grade/pass-fail, RLS proof and Playwright coverage)
-- [x] Exam results and evaluation review Phases 1–4. (questions/model answers/answer sheets/mappings/evaluations/audit/recheck tables; teacher workspace; student published result detail with script viewer and choice-rule counts; AI draft assist behind server service; server-side permissions; RLS proof; tests/tsc/lint/build/Playwright)
+- [x] Exam results and evaluation review Phases 1ï¿½4. (questions/model answers/answer sheets/mappings/evaluations/audit/recheck tables; teacher workspace; student published result detail with script viewer and choice-rule counts; AI draft assist behind server service; server-side permissions; RLS proof; tests/tsc/lint/build/Playwright)
 - [ ] Exam evaluation Phase 5: evaluation checks panel, recheck inbox/history workflow polish, and publish-block flag resolution UX.
 - Assessment definitions, grade scales, and weightings.
 - Student and parent views of results.
@@ -272,7 +272,7 @@ The goal is a trustworthy authenticated vertical slice, not more screens.
 | 4 | Teachers | Needed for classes, assessment, and feedback. |
 | 5 | Parents | Needed for the family experience. |
 | 6 | Academics | Timetable, attendance, study material, homework and evaluations done locally (Goal 7). |
-| 7 | Examinations | Setup/timetable, marks, and evaluation review Phases 1–4 done and verified; Phase 5 checks/recheck inbox polish, ranks, comparisons, report cards pending. |
+| 7 | Examinations | Setup/timetable, marks, and evaluation review Phases 1ï¿½4 done and verified; Phase 5 checks/recheck inbox polish, ranks, comparisons, report cards pending. |
 | 8 | Assignments | Daily teaching workflow. |
 | 9 | Analytics | Cross-domain insight. |
 | 10 | Wellbeing | Whole-child differentiation. |

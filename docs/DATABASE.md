@@ -27,6 +27,7 @@ Next Chapter uses Supabase PostgreSQL. This document describes the schema/migrat
 | 15 | `20261213090000_examinations.sql` | `exams` and `exam_schedules` for exam setup and the exam timetable, with RLS. |
 | 16 | `20261213091000_exam_marks.sql` | `exam_marks` per student/per paper, validation trigger and exam-result RLS. |
 | 17 | `20261214090000_exam_evaluation_foundation.sql` | Exam evaluation foundation: question/model-answer/answer-sheet/evaluation/audit/recheck tables, validation triggers and RLS. |
+| 18 | `20261214100000_exam_evaluation_flags.sql` | Evaluation check dismissals (flag key/scope/reason) for publish-gate review workflow. |
 
 Applied migrations are immutable. Corrections/additions must be new timestamped migrations.
 
@@ -116,7 +117,7 @@ Tenant rule: school-owned rows carry `school_id`. Client input must never be tru
 - UI: `/dashboard/administrator/examinations` list/create/detail/edit with inline paper form and publish toggle; `/dashboard/{teacher,student,parent}/examinations` read-only timetables (parent and student pages also keep the legacy published results).
 - `exam_marks`: one row per student per paper. Stores `marks_obtained`, `is_absent` and optional remarks. Absent rows carry no marks; present rows must have marks. Unique on `(school_id, exam_schedule_id, student_id)`.
 
-## Exam Evaluation (Goal 8 Phases 1–4)
+## Exam Evaluation (Goal 8 Phases 1ï¿½4)
 
 - `exam_questions`: per-schedule question/sub-question rows (prompt, max marks, section/topic, display order, choice-group key + required best count).
 - `exam_question_model_answers`: one per question. Draft/edited/approved model answer + marking points; optional AI draft metadata. Only approved answers are visible to students/guardians via RLS.
@@ -126,6 +127,7 @@ Tenant rule: school-owned rows carry `school_id`. Client input must never be tru
 - `exam_question_evaluations`: per student per question marks/feedback/status, AI suggestion fields (draft/accepted/edited/rejected) and teacher comment. Final awarded marks are teacher-controlled.
 - `exam_marks_audit`: append-only log of marks/status changes (actor, old/new marks/status, reason, action). No updates/deletes by RLS.
 - `exam_recheck_requests`: student recheck request per question (reason/status/teacher reply/resolution metadata).
+- `exam_evaluation_flag_dismissals`: teacher/admin dismissal for a computed evaluation flag (flag key + optional student/question scope + reason) so serious issues can be explicitly dismissed before publish.
 - `exam_schedules` evaluation publish fields: `evaluation_published_at`, `evaluation_published_by` gate student/guardian visibility of detailed evaluation results.
 - A validation trigger keeps marks tied to the paper's exam, rejects students outside the paper class/section, and rejects marks above `exam_schedules.max_marks`. Server actions repeat the checks for readable errors and validate the submitting user's class assignment.
 - RLS: managers read/write all marks; teachers read/write marks for papers in classes they are assigned to; students and verified guardians read only their own/linked-child marks, and only when the exam is published. Teachers/students/guardians cannot delete marks.

@@ -457,6 +457,19 @@ export type ExamMarksAuditRow = {
 
 export type ExamRecheckRequestStatus = 'open' | 'under_review' | 'resolved' | 'rejected';
 
+export type ExamEvaluationFlagDismissalRow = {
+  id: string;
+  school_id: string;
+  exam_id: string;
+  exam_schedule_id: string;
+  flag_key: string;
+  student_id: string | null;
+  question_id: string | null;
+  reason: string;
+  dismissed_by: string;
+  dismissed_at: string;
+};
+
 export type ExamRecheckRequestRow = Timestamped & {
   school_id: string;
   exam_id: string;
@@ -842,6 +855,12 @@ export type Database = {
         Row: ExamMarksAuditRow;
         Insert: NullableOptional<Omit<ExamMarksAuditRow, 'id' | 'created_at'>> & { id?: string; created_at?: string; metadata?: Record<string, unknown> };
         Update: Partial<ExamMarksAuditRow>;
+        Relationships: [];
+      };
+      exam_evaluation_flag_dismissals: {
+        Row: ExamEvaluationFlagDismissalRow;
+        Insert: NullableOptional<Omit<ExamEvaluationFlagDismissalRow, "id" | "dismissed_at">> & { id?: string; dismissed_at?: string };
+        Update: Partial<ExamEvaluationFlagDismissalRow>;
         Relationships: [];
       };
       exam_recheck_requests: Table<

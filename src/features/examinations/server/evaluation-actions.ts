@@ -10,6 +10,7 @@ import {
   questionEvaluationSchema,
 } from "@/features/examinations/schemas/evaluation";
 import { computeEvaluation } from "@/features/examinations/calculation";
+import { computeEvaluationIssues } from "@/features/examinations/evaluation-issues";
 import { getSchoolClient, type SchoolClient } from "@/lib/school-context";
 import { errorState, formValues, successState, type FormState } from "@/lib/form-state";
 import { buildStoragePath, describeUpload, isAllowedMimeType, MAX_UPLOAD_BYTES } from "@/lib/files";
@@ -358,13 +359,19 @@ export async function publishEvaluationAction(_prev: FormState, formData: FormDa
   if (!schedule) return errorState("Exam paper was not found.");
   if (!(await canManageSchedule(client, scheduleId))) return errorState("You do not have permission.");
 
-  const [{ data: questions }, { data: modelAnswers }, { data: evaluations }] = await Promise.all([
-    client.supabase.from("exam_questions").select("id, max_marks, choice_group_key, choice_group_required_count").eq("school_id", client.schoolId).eq("exam_schedule_id", scheduleId),
+  const [{ data: questions }, { data: modelAnswers }, { data: evaluations }, { data: sheets }, { data: dismissals }, { data: mappings }, { data: students }] = await Promise.all([
+    client.supabase.from("exam_questions").select("id, question_number, sub_question_label, max_marks, choice_group_key, choice_group_required_count").eq("school_id", client.schoolId).eq("exam_schedule_id", scheduleId),
     client.supabase.from("exam_question_model_answers").select("question_id, status").eq("school_id", client.schoolId).eq("exam_schedule_id", scheduleId),
-    client.supabase.from("exam_question_evaluations").select("question_id, student_id, awarded_marks, status").eq("school_id", client.schoolId).eq("exam_schedule_id", scheduleId),
+    client.supabase.from("exam_question_evaluations").select("question_id, student_id, awarded_marks, status, ai_suggested_marks, what_was_correct, what_was_wrong").eq("school_id", client.schoolId).eq("exam_schedule_id", scheduleId),
+    client.supabase.from("exam_answer_sheets").select("id, student_id").eq("school_id", client.schoolId).eq("exam_schedule_id", scheduleId),
+    client.supabase.from("exam_evaluation_flag_dismissals").select("flag_key, student_id, question_id").eq("school_id", client.schoolId).eq("exam_schedule_id", scheduleId),
+    client.supabase.from("exam_question_page_mappings").select("student_id, question_id, answer_sheet_page_id").eq("school_id", client.schoolId).eq("exam_schedule_id", scheduleId),
+    (schedule.section_id
+      ? client.supabase.from("students").select("id").eq("school_id", client.schoolId).eq("class_id", schedule.class_id).eq("section_id", schedule.section_id).is("deleted_at", null)
+      : client.supabase.from("students").select("id").eq("school_id", client.schoolId).eq("class_id", schedule.class_id).is("deleted_at", null)),
   ]);
 
-  const qs = (questions ?? []) as Pick<ExamQuestionRow, "id" | "max_marks" | "choice_group_key" | "choice_group_required_count">[];
+  const qs = (questions ?? []) as Array<Pick<ExamQuestionRow, "id" | "max_marks" | "choice_group_key" | "choice_group_required_count"> & { question_number?: number; sub_question_label?: string | null }>;
   if (qs.length === 0) return errorState("Add questions before publishing evaluation.");
 
   const approved = new Set((modelAnswers ?? []).filter((a) => a.status === "approved").map((a) => a.question_id));
@@ -401,7 +408,7 @@ export async function publishEvaluationAction(_prev: FormState, formData: FormDa
     list.push(row);
     byStudent.set(row.student_id, list);
   }
-  for (const [studentId, rows] of byStudent) {
+  for (const [, rows] of byStudent) {
     const studentRows = rows ?? [];
     const computed = computeEvaluation(
       qs.map((q) => ({
@@ -412,14 +419,33 @@ export async function publishEvaluationAction(_prev: FormState, formData: FormDa
         choiceGroupRequiredCount: q.choice_group_required_count,
       })),
       studentRows.map((r) => ({
-        questionId: r.question_id,
-        awardedMarks: r.awarded_marks,
-        status: r.status as "pending" | "marked" | "not_started" | "needs_manual_review",
+        questionId: (r as { question_id: string }).question_id,
+        awardedMarks: (r as { awarded_marks: number | null }).awarded_marks,
+        status: (r as { status: "pending" | "marked" | "not_started" | "needs_manual_review" }).status,
       })),
     );
     if (computed.summary.totalAwardedMarks > computed.summary.totalMaxMarks) {
-      return errorState(`Computed total exceeds maximum for a student (${studentId}).`);
+      return errorState("Calculated totals are invalid. Review marks before publishing.");
     }
+  }
+
+  const sheetIds = ((sheets ?? []) as Array<{id:string}>).map((x) => x.id);
+  const { data: pageRows } = sheetIds.length
+    ? await client.supabase.from("exam_answer_sheet_pages").select("id, answer_sheet_id").eq("school_id", client.schoolId).in("answer_sheet_id", sheetIds)
+    : { data: [] as Array<{ id: string; answer_sheet_id: string }> };
+  const sheetById = new Map(((sheets ?? []) as Array<{id:string; student_id:string}>).map((x) => [x.id, x]));
+  const issues = computeEvaluationIssues({
+    questions: qs.map((q) => ({ id: q.id, label: `Q${(q as { question_number?: number }).question_number ?? ""}${(q as { sub_question_label?: string | null }).sub_question_label ?? ""}`, maxMarks: q.max_marks, choiceGroupKey: q.choice_group_key, choiceGroupRequiredCount: q.choice_group_required_count })),
+    evaluations: ((evaluations ?? []) as Array<{ student_id: string; question_id: string; awarded_marks: number | null; status: "pending"|"marked"|"not_started"|"needs_manual_review"; ai_suggested_marks: number | null; what_was_correct: string | null; what_was_wrong: string | null }>).map((e) => ({ studentId: e.student_id, questionId: e.question_id, awardedMarks: e.awarded_marks, status: e.status, aiSuggestedMarks: e.ai_suggested_marks, whatWasCorrect: e.what_was_correct, whatWasWrong: e.what_was_wrong })),
+    modelAnswers: ((modelAnswers ?? []) as Array<{ question_id: string; status: "draft"|"edited"|"approved" }>).map((a) => ({ questionId: a.question_id, status: a.status })),
+    pages: ((pageRows ?? []) as Array<{ id: string; answer_sheet_id: string }>).map((p) => ({ id: p.id, studentId: sheetById.get(p.answer_sheet_id)?.student_id ?? "" })).filter((p) => p.studentId),
+    mappings: ((mappings ?? []) as Array<{ student_id: string; question_id: string; answer_sheet_page_id: string }>).map((m) => ({ studentId: m.student_id, questionId: m.question_id, answerSheetPageId: m.answer_sheet_page_id })),
+    studentIds: ((students ?? []) as Array<{id:string}>).map((st) => st.id),
+  });
+  const dismissed = new Set(((dismissals ?? []) as Array<{ flag_key: string; student_id: string | null; question_id: string | null }>).map((d) => `${d.flag_key}|${d.student_id ?? ""}|${d.question_id ?? ""}`));
+  const unresolvedSerious = issues.filter((i) => i.severity === "serious" && !dismissed.has(`${i.key}|${i.studentId ?? ""}|${i.questionId ?? ""}`));
+  if (unresolvedSerious.length > 0) {
+    return errorState(`Cannot publish: ${unresolvedSerious.length} serious evaluation issue(s) remain. Resolve or dismiss them with a reason.`);
   }
 
   const { error } = await client.supabase
@@ -664,4 +690,67 @@ export async function acceptAiFeedbackAction(_prev: FormState, formData: FormDat
   if (error) return errorState("Could not update AI feedback status.");
   revalidateEvaluation(examId, scheduleId);
   return successState(`AI feedback ${decision}.`);
+}
+
+
+export async function dismissEvaluationFlagAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const client = await getSchoolClient();
+  const examId = String(formData.get("exam_id") ?? "");
+  const scheduleId = String(formData.get("exam_schedule_id") ?? "");
+  const flagKey = String(formData.get("flag_key") ?? "");
+  const studentId = String(formData.get("student_id") ?? "") || null;
+  const questionId = String(formData.get("question_id") ?? "") || null;
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!examId || !scheduleId || !flagKey) return errorState("Missing flag reference.");
+  if (reason.length < 3) return errorState("A dismissal reason is required.");
+  if (!(await canManageSchedule(client, scheduleId))) return errorState("You do not have permission.");
+
+  const { error } = await client.supabase.from("exam_evaluation_flag_dismissals").upsert({
+    school_id: client.schoolId,
+    exam_id: examId,
+    exam_schedule_id: scheduleId,
+    flag_key: flagKey,
+    student_id: studentId,
+    question_id: questionId,
+    reason,
+    dismissed_by: client.context.user.id,
+    dismissed_at: new Date().toISOString(),
+  }, { onConflict: "school_id,exam_schedule_id,flag_key,student_id,question_id" });
+  if (error) {
+    console.error("[exam-eval] Dismiss flag failed", error.code);
+    return errorState("Could not dismiss the flag.");
+  }
+  revalidateEvaluation(examId, scheduleId);
+  return successState("Flag dismissed.");
+}
+
+export async function resolveRecheckRequestAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const client = await getSchoolClient();
+  const examId = String(formData.get("exam_id") ?? "");
+  const scheduleId = String(formData.get("exam_schedule_id") ?? "");
+  const requestId = String(formData.get("request_id") ?? "");
+  const status = String(formData.get("status") ?? "resolved");
+  const teacherReply = String(formData.get("teacher_reply") ?? "").trim();
+  if (!examId || !scheduleId || !requestId) return errorState("Missing recheck request reference.");
+  if (!["under_review", "resolved", "rejected"].includes(status)) return errorState("Invalid status.");
+  if (teacherReply.length < 2) return errorState("A reply is required.");
+  if (!(await canManageSchedule(client, scheduleId))) return errorState("You do not have permission.");
+
+  const { error } = await client.supabase
+    .from("exam_recheck_requests")
+    .update({
+      status: status as "under_review" | "resolved" | "rejected",
+      teacher_reply: teacherReply,
+      resolved_by: client.context.user.id,
+      resolved_at: status === "under_review" ? null : new Date().toISOString(),
+    })
+    .eq("school_id", client.schoolId)
+    .eq("id", requestId)
+    .eq("exam_schedule_id", scheduleId);
+  if (error) {
+    console.error("[exam-eval] Resolve recheck failed", error.code);
+    return errorState("Could not update the recheck request.");
+  }
+  revalidateEvaluation(examId, scheduleId);
+  return successState("Recheck request updated.");
 }
