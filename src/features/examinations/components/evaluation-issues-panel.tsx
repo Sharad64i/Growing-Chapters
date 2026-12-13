@@ -17,7 +17,7 @@ export function EvaluationIssuesPanel({ examId, scheduleId, issues, dismissals }
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{unresolved.length} unresolved issue(s) ({serious} serious). Serious issues block publishing unless dismissed with a reason.</p>
-      {unresolved.length === 0 ? <p className="text-sm text-emerald-700">No unresolved evaluation issues detected.</p> : null}
+      {unresolved.length === 0 ? <p className="text-sm text-primary">No unresolved evaluation issues detected.</p> : null}
       {unresolved.map((issue) => (
         <IssueRow key={issue.key + (issue.studentId ?? "") + (issue.questionId ?? "")} examId={examId} scheduleId={scheduleId} issue={issue} />
       ))}
