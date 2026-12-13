@@ -12,6 +12,7 @@ This repository contains a working Next.js + Supabase application foundation wit
 
 ### Platform
 - Next.js 16 App Router (TypeScript, Tailwind v4, shadcn/ui).
+- Public landing page at `/` covering the product, role portals, security posture and build status.
 - Supabase Auth + Postgres + Storage + RLS.
 - Server-side session resolution, role mapping, route guards, and tenant-scoped school context.
 - Demo-mode preview support for UI review (explicitly guarded; real writes still require real auth/membership).

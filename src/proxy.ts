@@ -7,6 +7,11 @@ import { DASHBOARD_MODULE_KEYS, DASHBOARD_ROLES, DASHBOARD_ROUTE_SEGMENTS } from
 const PUBLIC_PATHS = ["/sign-in", "/auth", "/access-pending", "/forgot-password", "/reset-password"];
 
 function isPublicPath(pathname: string) {
+  // The marketing landing page is public even when real auth is enforced.
+  if (pathname === "/") {
+    return true;
+  }
+
   return PUBLIC_PATHS.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
