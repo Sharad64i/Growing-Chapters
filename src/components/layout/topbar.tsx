@@ -14,6 +14,7 @@ import {
 
 import { SidebarContent } from "@/components/layout/app-sidebar";
 import type { ShellIdentity } from "@/components/layout/types";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -126,6 +127,7 @@ export function Topbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
+        <ThemeToggle />
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
